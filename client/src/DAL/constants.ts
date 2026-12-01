@@ -159,6 +159,7 @@ export const defaultExperiment = {
         openStraightToChat: false,
         hideFinishButton: false,
         userMemory: false,
+        enterAddsLineOnPhones: false,
     },
 } as const;
 

@@ -424,6 +424,7 @@ const ChatPage: React.FC<ChatPageProps> = ({
                                     autonomousRounds={autonomousRounds}
                                     isSegmented={!!segment}
                                     onRoundEnd={refreshSegment}
+                                    enterAddsLineOnTouch={!!experimentFeatures?.enterAddsLineOnPhones}
                                 />
                             )}
                         </Grid>

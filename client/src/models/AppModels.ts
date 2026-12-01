@@ -338,6 +338,8 @@ export interface ExperimentFeatures {
     hideFinishButton?: boolean;
     // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
     userMemory?: boolean;
+    // On phones and tablets, Enter starts a new line in the message box and the send button sends.
+    enterAddsLineOnPhones?: boolean;
 }
 
 export interface ConversationListItem {
