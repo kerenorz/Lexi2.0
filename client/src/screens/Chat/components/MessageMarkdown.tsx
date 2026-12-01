@@ -1,9 +1,9 @@
-import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
-import { Box } from "@mui/material";
-import { createContext, useContext } from "react";
-import ReactMarkdown, { Components } from "react-markdown";
-import remarkBreaks from "remark-breaks";
-import remarkGfm from "remark-gfm";
+import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import { Box } from '@mui/material';
+import { createContext, useContext } from 'react';
+import ReactMarkdown, { Components } from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
+import remarkGfm from 'remark-gfm';
 
 // Renders an assistant reply the way familiar chat apps do: lists, headings and bold as
 // formatting, and links as short labels instead of raw `[text](https://...)` markup.
@@ -13,339 +13,284 @@ import remarkGfm from "remark-gfm";
 // Raw HTML in the reply is not rendered (react-markdown's default), so a reply cannot inject markup.
 
 type HastNode = {
-  type?: string;
-  tagName?: string;
-  properties?: Record<string, unknown>;
-  children?: HastNode[];
+    type?: string;
+    tagName?: string;
+    properties?: Record<string, unknown>;
+    children?: HastNode[];
 };
 
-const hrefsIn = (
-  node: HastNode | undefined,
-  found: Set<string> = new Set(),
-): Set<string> => {
-  if (!node) return found;
-  if (
-    node.type === "element" &&
-    node.tagName === "a" &&
-    typeof node.properties?.href === "string"
-  ) {
-    found.add(node.properties.href);
-  }
-  node.children?.forEach((child) => hrefsIn(child, found));
-  return found;
+const hrefsIn = (node: HastNode | undefined, found: Set<string> = new Set()): Set<string> => {
+    if (!node) return found;
+    if (node.type === 'element' && node.tagName === 'a' && typeof node.properties?.href === 'string') {
+        found.add(node.properties.href);
+    }
+    node.children?.forEach((child) => hrefsIn(child, found));
+    return found;
 };
 
-const isWebLink = (href: string | undefined): href is string =>
-  !!href && /^https?:\/\//i.test(href);
+const isWebLink = (href: string | undefined): href is string => !!href && /^https?:\/\//i.test(href);
 
 export const siteNameOf = (href: string): string => {
-  try {
-    return new URL(href).hostname.replace(/^www\./i, "");
-  } catch {
-    return href;
-  }
+    try {
+        return new URL(href).hostname.replace(/^www\./i, '');
+    } catch {
+        return href;
+    }
 };
 
 const textOf = (children: React.ReactNode): string =>
-  Array.isArray(children)
-    ? children.map(textOf).join("")
-    : typeof children === "string"
-      ? children
-      : "";
+    Array.isArray(children) ? children.map(textOf).join('') : typeof children === 'string' ? children : '';
 
 // True when a link's text says nothing beyond the address itself ("booking.com", a pasted URL).
 const isJustTheAddress = (text: string, href: string): boolean => {
-  const plain = text
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/^www\./, "")
-    .replace(/\/$/, "");
-  const site = siteNameOf(href).toLowerCase();
-  return (
-    !plain ||
-    plain === site ||
-    plain.startsWith(`${site}/`) ||
-    href.toLowerCase().includes(plain)
-  );
+    const plain = text
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/\/$/, '');
+    const site = siteNameOf(href).toLowerCase();
+    return !plain || plain === site || plain.startsWith(`${site}/`) || href.toLowerCase().includes(plain);
 };
 
 // Search-grounded replies often cite as "...sentence. ([site](url))"; drop the wrapping parentheses
 // so the chip or card does not end up as "( )".
 export const tidyCitations = (content: string): string =>
-  content.replace(/\(\s*(\[[^\]\n]+\]\([^)\s]+\))\s*\)/g, " $1");
+    content.replace(/\(\s*(\[[^\]\n]+\]\([^)\s]+\))\s*\)/g, ' $1');
 
 // Inside a card the whole card is the link, so its own link renders as plain text (no nested <a>).
 const CardHrefContext = createContext<string | null>(null);
 const CardListContext = createContext(false);
 
 const linkProps = (href: string) => ({
-  href,
-  target: "_blank",
-  rel: "noopener noreferrer",
+    href,
+    target: '_blank',
+    rel: 'noopener noreferrer',
 });
 
 const SiteChip: React.FC<{ href: string }> = ({ href }) => (
-  <Box
-    component="a"
-    {...linkProps(href)}
-    dir="ltr"
-    sx={{
-      display: "inline-flex",
-      alignItems: "center",
-      gap: "4px",
-      verticalAlign: "middle",
-      margin: "0 4px",
-      padding: "1px 8px",
-      borderRadius: "999px",
-      background: "rgba(0, 0, 0, 0.07)",
-      color: "inherit",
-      fontSize: "0.75em",
-      lineHeight: 1.6,
-      textDecoration: "none",
-      whiteSpace: "nowrap",
-      maxWidth: "100%",
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      "&:hover": { background: "rgba(0, 0, 0, 0.12)" },
-    }}
-  >
-    <PublicOutlinedIcon sx={{ fontSize: "1.1em", opacity: 0.7 }} />
-    {siteNameOf(href)}
-  </Box>
-);
-
-const InlineLink: Components["a"] = ({ href, children }) => {
-  const cardHref = useContext(CardHrefContext);
-  if (!isWebLink(href)) return <>{children}</>;
-  const text = textOf(children);
-  if (cardHref === href) {
-    // The card shows the site's name in its footer; keep only words that add meaning.
-    return isJustTheAddress(text, href) ? null : <>{children}</>;
-  }
-  if (isJustTheAddress(text, href)) return <SiteChip href={href} />;
-  return (
-    <>
-      <Box
+    <Box
         component="a"
         {...linkProps(href)}
-        sx={{ color: "inherit", textDecorationThickness: "1px" }}
-      >
-        {children}
-      </Box>
-      <SiteChip href={href} />
-    </>
-  );
+        dir="ltr"
+        sx={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            verticalAlign: 'middle',
+            margin: '0 4px',
+            padding: '1px 8px',
+            borderRadius: '999px',
+            background: 'rgba(0, 0, 0, 0.07)',
+            color: 'inherit',
+            fontSize: '0.75em',
+            lineHeight: 1.6,
+            textDecoration: 'none',
+            whiteSpace: 'nowrap',
+            maxWidth: '100%',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            '&:hover': { background: 'rgba(0, 0, 0, 0.12)' },
+        }}
+    >
+        <PublicOutlinedIcon sx={{ fontSize: '1.1em', opacity: 0.7 }} />
+        {siteNameOf(href)}
+    </Box>
+);
+
+const InlineLink: Components['a'] = ({ href, children }) => {
+    const cardHref = useContext(CardHrefContext);
+    if (!isWebLink(href)) return <>{children}</>;
+    const text = textOf(children);
+    if (cardHref === href) {
+        // The card shows the site's name in its footer; keep only words that add meaning.
+        return isJustTheAddress(text, href) ? null : <>{children}</>;
+    }
+    if (isJustTheAddress(text, href)) return <SiteChip href={href} />;
+    return (
+        <>
+            <Box component="a" {...linkProps(href)} sx={{ color: 'inherit', textDecorationThickness: '1px' }}>
+                {children}
+            </Box>
+            <SiteChip href={href} />
+        </>
+    );
 };
 
 const isCardItem = (li: HastNode): boolean => {
-  const hrefs = Array.from(hrefsIn(li));
-  return hrefs.length === 1 && isWebLink(hrefs[0]);
+    const hrefs = Array.from(hrefsIn(li));
+    return hrefs.length === 1 && isWebLink(hrefs[0]);
 };
 
 const isCardList = (list: HastNode | undefined): boolean => {
-  const items = (list?.children ?? []).filter(
-    (child) => child.type === "element" && child.tagName === "li",
-  );
-  return items.length > 0 && items.every(isCardItem);
+    const items = (list?.children ?? []).filter((child) => child.type === 'element' && child.tagName === 'li');
+    return items.length > 0 && items.every(isCardItem);
 };
 
-const listStyle = { margin: "0.25em 0 0.6em", paddingInlineStart: "1.4em" };
+const listStyle = { margin: '0.25em 0 0.6em', paddingInlineStart: '1.4em' };
 
 type ListProps = { node?: HastNode; children?: React.ReactNode };
 
-const List: React.FC<ListProps & { tag: "ul" | "ol" }> = ({
-  tag,
-  node,
-  children,
-}) => {
-  if (isCardList(node)) {
+const List: React.FC<ListProps & { tag: 'ul' | 'ol' }> = ({ tag, node, children }) => {
+    if (isCardList(node)) {
+        return (
+            <CardListContext.Provider value>
+                <Box component={tag} dir="auto" sx={{ listStyle: 'none', margin: '0.4em 0', padding: 0 }}>
+                    {children}
+                </Box>
+            </CardListContext.Provider>
+        );
+    }
     return (
-      <CardListContext.Provider value>
-        <Box
-          component={tag}
-          dir="auto"
-          sx={{ listStyle: "none", margin: "0.4em 0", padding: 0 }}
-        >
-          {children}
-        </Box>
-      </CardListContext.Provider>
+        <CardListContext.Provider value={false}>
+            <Box component={tag} dir="auto" sx={listStyle}>
+                {children}
+            </Box>
+        </CardListContext.Provider>
     );
-  }
-  return (
-    <CardListContext.Provider value={false}>
-      <Box component={tag} dir="auto" sx={listStyle}>
-        {children}
-      </Box>
-    </CardListContext.Provider>
-  );
 };
 
-const UnorderedList: React.FC<ListProps> = (props) => (
-  <List tag="ul" {...props} />
-);
-const OrderedList: React.FC<ListProps> = (props) => (
-  <List tag="ol" {...props} />
-);
+const UnorderedList: React.FC<ListProps> = (props) => <List tag="ul" {...props} />;
+const OrderedList: React.FC<ListProps> = (props) => <List tag="ol" {...props} />;
 
-const ListItem: React.FC<{ node?: HastNode; children?: React.ReactNode }> = ({
-  node,
-  children,
-}) => {
-  const inCardList = useContext(CardListContext);
-  if (!inCardList) {
+const ListItem: React.FC<{ node?: HastNode; children?: React.ReactNode }> = ({ node, children }) => {
+    const inCardList = useContext(CardListContext);
+    if (!inCardList) {
+        return (
+            <li dir="auto" style={{ marginBottom: '0.25em' }}>
+                {children}
+            </li>
+        );
+    }
+    const [href] = Array.from(hrefsIn(node));
     return (
-      <li dir="auto" style={{ marginBottom: "0.25em" }}>
-        {children}
-      </li>
-    );
-  }
-  const [href] = Array.from(hrefsIn(node));
-  return (
-    <Box component="li" sx={{ marginBottom: "8px" }}>
-      <Box
-        component="a"
-        {...linkProps(href)}
-        dir="auto"
-        sx={{
-          display: "block",
-          padding: "10px 14px",
-          borderRadius: "14px",
-          background: "#ffffff",
-          border: "1px solid rgba(0, 0, 0, 0.08)",
-          color: "inherit",
-          textDecoration: "none",
-          "&:hover": { borderColor: "rgba(0, 0, 0, 0.2)" },
-          "& p": { margin: 0 },
-        }}
-      >
-        <CardHrefContext.Provider value={href}>
-          {children}
-        </CardHrefContext.Provider>
-        {/* Follows the card's direction, so the site's name sits under the start of the text. */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-            marginTop: "6px",
-            fontSize: "0.75em",
-            opacity: 0.7,
-          }}
-        >
-          <PublicOutlinedIcon sx={{ fontSize: "1.2em" }} />
-          <span
-            dir="ltr"
-            style={{
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {siteNameOf(href)}
-          </span>
+        <Box component="li" sx={{ marginBottom: '8px' }}>
+            <Box
+                component="a"
+                {...linkProps(href)}
+                dir="auto"
+                sx={{
+                    display: 'block',
+                    padding: '10px 14px',
+                    borderRadius: '14px',
+                    background: '#ffffff',
+                    border: '1px solid rgba(0, 0, 0, 0.08)',
+                    color: 'inherit',
+                    textDecoration: 'none',
+                    '&:hover': { borderColor: 'rgba(0, 0, 0, 0.2)' },
+                    '& p': { margin: 0 },
+                }}
+            >
+                <CardHrefContext.Provider value={href}>{children}</CardHrefContext.Provider>
+                {/* Follows the card's direction, so the site's name sits under the start of the text. */}
+                <Box
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        marginTop: '6px',
+                        fontSize: '0.75em',
+                        opacity: 0.7,
+                    }}
+                >
+                    <PublicOutlinedIcon sx={{ fontSize: '1.2em' }} />
+                    <span
+                        dir="ltr"
+                        style={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        {siteNameOf(href)}
+                    </span>
+                </Box>
+            </Box>
         </Box>
-      </Box>
-    </Box>
-  );
+    );
 };
 
 const Heading: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
-  <Box
-    component="p"
-    dir="auto"
-    sx={{ fontWeight: 700, fontSize: "1.05em", margin: "0.6em 0 0.3em" }}
-  >
-    {children}
-  </Box>
+    <Box component="p" dir="auto" sx={{ fontWeight: 700, fontSize: '1.05em', margin: '0.6em 0 0.3em' }}>
+        {children}
+    </Box>
 );
 
 const components: Components = {
-  p: ({ children }) => (
-    <Box
-      component="p"
-      dir="auto"
-      sx={{ margin: "0 0 0.6em", "&:last-child": { marginBottom: 0 } }}
-    >
-      {children}
-    </Box>
-  ),
-  a: InlineLink,
-  ul: UnorderedList as Components["ul"],
-  ol: OrderedList as Components["ol"],
-  li: ListItem as Components["li"],
-  h1: Heading,
-  h2: Heading,
-  h3: Heading,
-  h4: Heading,
-  h5: Heading,
-  h6: Heading,
-  // Remote images are not loaded (privacy, layout); show them as a link to the picture instead.
-  img: ({ src }) => (isWebLink(src) ? <SiteChip href={src} /> : null),
-  code: ({ children }) => (
-    <Box
-      component="code"
-      dir="ltr"
-      sx={{
-        fontFamily: "monospace",
-        fontSize: "0.9em",
-        background: "rgba(0,0,0,0.06)",
-        borderRadius: "4px",
-        px: "4px",
-      }}
-    >
-      {children}
-    </Box>
-  ),
-  pre: ({ children }) => (
-    <Box
-      component="pre"
-      dir="ltr"
-      sx={{ overflowX: "auto", whiteSpace: "pre", margin: "0.4em 0" }}
-    >
-      {children}
-    </Box>
-  ),
-  table: ({ children }) => (
-    <Box sx={{ overflowX: "auto", margin: "0.4em 0" }}>
-      <Box
-        component="table"
-        dir="auto"
-        sx={{
-          borderCollapse: "collapse",
-          "& th, & td": {
-            border: "1px solid rgba(0,0,0,0.15)",
-            padding: "4px 8px",
-          },
-        }}
-      >
-        {children}
-      </Box>
-    </Box>
-  ),
-  blockquote: ({ children }) => (
-    <Box
-      component="blockquote"
-      dir="auto"
-      sx={{
-        margin: "0.4em 0",
-        paddingInlineStart: "0.8em",
-        borderInlineStart: "3px solid rgba(0,0,0,0.2)",
-      }}
-    >
-      {children}
-    </Box>
-  ),
+    p: ({ children }) => (
+        <Box component="p" dir="auto" sx={{ margin: '0 0 0.6em', '&:last-child': { marginBottom: 0 } }}>
+            {children}
+        </Box>
+    ),
+    a: InlineLink,
+    ul: UnorderedList as Components['ul'],
+    ol: OrderedList as Components['ol'],
+    li: ListItem as Components['li'],
+    h1: Heading,
+    h2: Heading,
+    h3: Heading,
+    h4: Heading,
+    h5: Heading,
+    h6: Heading,
+    // Remote images are not loaded (privacy, layout); show them as a link to the picture instead.
+    img: ({ src }) => (isWebLink(src) ? <SiteChip href={src} /> : null),
+    code: ({ children }) => (
+        <Box
+            component="code"
+            dir="ltr"
+            sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.9em',
+                background: 'rgba(0,0,0,0.06)',
+                borderRadius: '4px',
+                px: '4px',
+            }}
+        >
+            {children}
+        </Box>
+    ),
+    pre: ({ children }) => (
+        <Box component="pre" dir="ltr" sx={{ overflowX: 'auto', whiteSpace: 'pre', margin: '0.4em 0' }}>
+            {children}
+        </Box>
+    ),
+    table: ({ children }) => (
+        <Box sx={{ overflowX: 'auto', margin: '0.4em 0' }}>
+            <Box
+                component="table"
+                dir="auto"
+                sx={{
+                    borderCollapse: 'collapse',
+                    '& th, & td': {
+                        border: '1px solid rgba(0,0,0,0.15)',
+                        padding: '4px 8px',
+                    },
+                }}
+            >
+                {children}
+            </Box>
+        </Box>
+    ),
+    blockquote: ({ children }) => (
+        <Box
+            component="blockquote"
+            dir="auto"
+            sx={{
+                margin: '0.4em 0',
+                paddingInlineStart: '0.8em',
+                borderInlineStart: '3px solid rgba(0,0,0,0.2)',
+            }}
+        >
+            {children}
+        </Box>
+    ),
 };
 
 const MessageMarkdown: React.FC<{ content: unknown }> = ({ content }) =>
-  typeof content === "string" ? (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm, remarkBreaks]}
-      components={components}
-    >
-      {tidyCitations(content)}
-    </ReactMarkdown>
-  ) : null;
+    typeof content === 'string' ? (
+        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
+            {tidyCitations(content)}
+        </ReactMarkdown>
+    ) : null;
 
 export default MessageMarkdown;
