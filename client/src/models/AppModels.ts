@@ -322,6 +322,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // Participants enter the study straight into an empty conversation, skipping the welcome page.
+    openStraightToChat?: boolean;
 }
 
 export interface NewUserInfoType {

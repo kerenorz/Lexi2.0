@@ -1,6 +1,13 @@
 import { extractError } from '@DAL/extractError';
-import { createConversation } from '@DAL/server-requests/conversations';
-import { getExperimentContent, updateExperimentDisplaySettings } from '@DAL/server-requests/experiments';
+import {
+    createConversation,
+    startConversation as openOrCreateConversation,
+} from '@DAL/server-requests/conversations';
+import {
+    getExperimentContent,
+    getExperimentFeatures,
+    updateExperimentDisplaySettings,
+} from '@DAL/server-requests/experiments';
 import { Pages } from '@app/App';
 import AsyncButton from '@components/common/AsyncButton';
 import LoadingPage from '@components/common/LoadingPage';
@@ -40,9 +47,31 @@ const Home: React.FC = () => {
     // Participants only; a researcher on their own inactive study still gets the full page.
     const [isStudyInactive, setIsStudyInactive] = useState(false);
 
+    const conversationPath = (conversationId: string) =>
+        Pages.EXPERIMENT_CONVERSATION.replace(':experimentId', experimentId).replace(
+            ':conversationId',
+            conversationId,
+        );
+
     useEffectAsync(async () => {
         try {
-            const { content, isActive } = await getExperimentContent(experimentId);
+            const [{ content, isActive }, features] = await Promise.all([
+                getExperimentContent(experimentId),
+                getExperimentFeatures(experimentId).catch(() => null),
+            ]);
+            // Open Straight to Chat: a participant goes right into an empty conversation. Researchers
+            // keep the page, which is where they edit the welcome text.
+            if (isActive && activeUser?.role === 'participant' && features?.openStraightToChat) {
+                try {
+                    const conversationId = await openOrCreateConversation(experimentId);
+                    // replace: Back from the chat should not land here and bounce into the chat again.
+                    navigate(conversationPath(conversationId), { replace: true });
+                    return;
+                } catch (err) {
+                    const { message } = extractError(err, 'Failed to start a new conversation');
+                    openSnackbar(message, SnackbarStatus.ERROR);
+                }
+            }
             setExperimentContent(content);
             if (!isActive) {
                 if (activeUser.role === 'admin' || activeUser.role === 'user') {

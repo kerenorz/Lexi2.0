@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { conversationsService } from '../services/conversations.service';
+import { conversationStartService } from '../services/conversationStart.service';
 import { requestHandler } from '../utils/requestHandler';
 import { AppError, httpStatusOf } from '../utils/errors';
 import * as path from 'path';
@@ -512,6 +513,21 @@ class ConversationsController {
         }
 
         const conversationId = await conversationsService.createConversation(userId, experimentId);
+        res.cookie('conversationId', conversationId, authCookieOptions);
+        res.status(200).send(conversationId);
+    });
+
+    // Open Straight to Chat: the caller's own latest conversation while nothing has been sent in it,
+    // otherwise a new one (same limits as /create).
+    startConversation = requestHandler(async (req: Request, res: Response) => {
+        const { experimentId } = req.body;
+        if (typeof experimentId !== 'string' || !mongoose.isValidObjectId(experimentId)) {
+            throw new AppError('Invalid experimentId.', 400, 'INVALID_EXPERIMENT_ID');
+        }
+        if (req.user.role === 'participant' && req.user.experimentId !== experimentId) {
+            throw new AppError('Participant does not belong to this experiment.', 403, 'EXPERIMENT_MISMATCH');
+        }
+        const conversationId = await conversationStartService.openOrCreate(String(req.user._id), experimentId);
         res.cookie('conversationId', conversationId, authCookieOptions);
         res.status(200).send(conversationId);
     });

@@ -1,4 +1,5 @@
 import { setActiveUser } from '@DAL/redux/reducers/activeUserReducer';
+import { getExperimentFeatures } from '@DAL/server-requests/experiments';
 import { logout } from '@DAL/server-requests/users';
 import { Pages } from '@app/App';
 import useActiveUser from '@hooks/useActiveUser';
@@ -7,9 +8,9 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ExitToAppOutlinedIcon from '@mui/icons-material/ExitToAppOutlined';
 import { Box, IconButton, Menu, MenuItem, useMediaQuery } from '@mui/material';
 import theme from '@root/Theme';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AppBarText, LogoutButton, StyledAppBar, StyledIconButton, StyledToolBar } from './TopBar.s';
 
 interface TopBarProps {
@@ -26,6 +27,19 @@ const TopBar: React.FC<TopBarProps> = (props) => {
     const isLargerThanLaptop = useMediaQuery(theme.breakpoints.up('xl'));
     const [anchorEl, setAnchorEl] = useState(null);
     const open = Boolean(anchorEl);
+    // Open Straight to Chat: a participant has no welcome page to go back to, so no back arrow.
+    const { experimentId } = useParams();
+    const isParticipant = activeUser?.role === 'participant';
+    const [hideBackArrow, setHideBackArrow] = useState(false);
+    useEffect(() => {
+        if (!experimentId || !isParticipant) {
+            setHideBackArrow(false);
+            return;
+        }
+        getExperimentFeatures(experimentId)
+            .then((features) => setHideBackArrow(!!features?.openStraightToChat))
+            .catch(() => setHideBackArrow(false));
+    }, [experimentId, isParticipant]);
 
     const handleMenu = (event) => {
         setAnchorEl(event.currentTarget);
@@ -57,7 +71,7 @@ const TopBar: React.FC<TopBarProps> = (props) => {
                     </StyledIconButton>
                 ) : (
                     <Box display="flex" alignItems="center">
-                        {/\/e\/.+\/c\/.+/.test(location.pathname) && (
+                        {/\/e\/.+\/c\/.+/.test(location.pathname) && !hideBackArrow && (
                             <IconButton color="inherit" onClick={() => navigate(-1)} style={{ padding: '0px' }}>
                                 <ArrowBackIcon />
                             </IconButton>
