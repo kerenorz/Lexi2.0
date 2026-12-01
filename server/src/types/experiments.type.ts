@@ -119,6 +119,8 @@ export interface ExperimentFeatures {
     webSearch?: boolean;
     // Participants get a menu of their past conversations (with model-written titles) and can reopen them.
     conversationHistory?: boolean;
+    // Participants enter the study straight into an empty conversation, skipping the welcome page.
+    openStraightToChat?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

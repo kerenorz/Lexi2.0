@@ -609,6 +609,23 @@ const ExperimentForm = ({
                     )}
                 />
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.openStraightToChat"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Open Straight to Chat</span>
+                                    <FieldInfo text="Participants skip the welcome page and 'Start Conversation': entering the study (or signing in again) opens an empty conversation, like opening a familiar chat app. If their latest conversation has nothing in it yet they return to it, so empty conversations don't pile up. The welcome text is not shown, so leave this off if participants need to read it. Researchers still see the welcome page, to edit it." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

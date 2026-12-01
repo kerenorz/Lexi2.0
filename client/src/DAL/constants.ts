@@ -156,6 +156,7 @@ export const defaultExperiment = {
         todaysDate: false,
         webSearch: false,
         conversationHistory: false,
+        openStraightToChat: false,
     },
 } as const;
 

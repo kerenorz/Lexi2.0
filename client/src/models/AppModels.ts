@@ -332,6 +332,8 @@ export interface ExperimentFeatures {
     webSearch?: boolean;
     // A menu of the participant's past conversations, with model-written titles, that they can reopen.
     conversationHistory?: boolean;
+    // Participants enter the study straight into an empty conversation, skipping the welcome page.
+    openStraightToChat?: boolean;
 }
 
 export interface ConversationListItem {

@@ -32,6 +32,8 @@ export const conversationsRouter = () => {
     router.post('/round/continue', authenticate, conversationsController.streamAutonomousGroupRound);
     router.post('/message/displayed', authenticate, conversationsController.reportDisplayedAt);
     router.post('/create', authenticate, conversationsController.createConversation);
+    // Open Straight to Chat: the caller's latest conversation if still empty, otherwise a new one.
+    router.post('/start', authenticate, conversationsController.startConversation);
     router.put('/metadata', authenticate, conversationsController.updateConversationMetadata);
     router.put('/annotation', authenticate, conversationsController.updateUserAnnotation);
     router.post('/finish', authenticate, conversationsController.finishConversation);

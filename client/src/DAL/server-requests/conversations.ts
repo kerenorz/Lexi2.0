@@ -356,6 +356,12 @@ export const listOwnConversations = async (experimentId: string): Promise<Conver
     return Array.isArray(response.data) ? response.data : [];
 };
 
+// Open Straight to Chat: the user's latest conversation while it is still empty, otherwise a new one.
+export const startConversation = async (experimentId: string): Promise<string> => {
+    const response = await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/start`, { experimentId });
+    return response.data;
+};
+
 export const createConversation = async (
     userId: string,
     numberOfConversations: number,
