@@ -541,6 +541,23 @@ const ExperimentForm = ({
                     </Box>
                 )}
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.enterAddsLineOnPhones"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Enter Adds a Line on Phones</span>
+                                    <FieldInfo text="On phones and tablets (and the Android app), Enter starts a new line and participants send with the send button, as in familiar chat apps; the keyboard's Enter key shows a return arrow. Without it, Enter always sends, and a phone keyboard has no way to start a new line. Computers are unchanged: Enter sends, Shift+Enter starts a new line. Typed messages only; the voice-input box keeps Enter to send." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

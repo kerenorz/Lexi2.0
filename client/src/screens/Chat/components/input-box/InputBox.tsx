@@ -69,6 +69,8 @@ interface InputBoxProps {
     isSegmented?: boolean;
     // Re-reads the block's state. Awaited at round end before anything else is started.
     onRoundEnd?: () => Promise<{ isOpen: boolean } | null>;
+    // Experiment option "Enter Adds a Line on Phones": on a touch device Enter starts a new line.
+    enterAddsLineOnTouch?: boolean;
 }
 
 const InputBox: React.FC<InputBoxProps> = ({
@@ -86,6 +88,7 @@ const InputBox: React.FC<InputBoxProps> = ({
     autonomousRounds = 0,
     isSegmented = false,
     onRoundEnd,
+    enterAddsLineOnTouch = false,
 }) => {
     const { openSnackbar } = useSnackbar();
     const [message, setMessage] = useState('');
@@ -878,8 +881,9 @@ const InputBox: React.FC<InputBoxProps> = ({
         });
     };
 
-    // On a phone Enter adds a line and the send button sends (see enterKey.ts).
-    const touchFirst = useMemo(isTouchFirstDevice, []);
+    // With the option on, on a phone Enter adds a line and the send button sends (see enterKey.ts).
+    const isTouchDevice = useMemo(isTouchFirstDevice, []);
+    const touchFirst = enterAddsLineOnTouch && isTouchDevice;
     const handleKeyDown = (event) => {
         if (shouldSendOnEnter(event, touchFirst)) {
             event.preventDefault();

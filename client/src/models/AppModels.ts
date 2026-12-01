@@ -322,6 +322,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // On phones and tablets, Enter starts a new line in the message box and the send button sends.
+    enterAddsLineOnPhones?: boolean;
 }
 
 export interface NewUserInfoType {
