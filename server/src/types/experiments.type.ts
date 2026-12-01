@@ -123,6 +123,8 @@ export interface ExperimentFeatures {
     openStraightToChat?: boolean;
     // Participants don't see the Finish button (so the post-conversation form never opens).
     hideFinishButton?: boolean;
+    // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
+    userMemory?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

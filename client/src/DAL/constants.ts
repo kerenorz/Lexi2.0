@@ -158,6 +158,7 @@ export const defaultExperiment = {
         conversationHistory: false,
         openStraightToChat: false,
         hideFinishButton: false,
+        userMemory: false,
     },
 } as const;
 

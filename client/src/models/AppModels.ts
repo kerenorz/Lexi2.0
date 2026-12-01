@@ -336,6 +336,8 @@ export interface ExperimentFeatures {
     openStraightToChat?: boolean;
     // Participants don't see the Finish button (and so no post-conversation form).
     hideFinishButton?: boolean;
+    // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
+    userMemory?: boolean;
 }
 
 export interface ConversationListItem {
