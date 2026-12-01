@@ -111,6 +111,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Client reveal rate for streamed text (word = 5 chars). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
+    userMemory?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

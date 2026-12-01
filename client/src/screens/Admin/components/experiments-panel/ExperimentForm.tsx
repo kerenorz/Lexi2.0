@@ -541,6 +541,23 @@ const ExperimentForm = ({
                     </Box>
                 )}
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.userMemory"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>User Memory</span>
+                                    <FieldInfo text="Remembers how each participant asked to be answered ('don't open with great question', 'keep it short') and things they explicitly ask it to remember, and applies them in all their conversations in this study. Silent, as in familiar chat apps: nothing is shown in the chat, and participants change or cancel an instruction by saying so. Personal details are not collected on the model's own initiative. After each participant message a small extra request (same model and key) checks for a new instruction. Saved per participant in the user_memories collection, with the date and conversation of each instruction, and dropped ones kept for the record. Single and A/B conversations." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

@@ -322,6 +322,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
+    userMemory?: boolean;
 }
 
 export interface NewUserInfoType {

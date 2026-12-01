@@ -23,6 +23,7 @@ import { experimentsService } from './experiments.service';
 import { usersService } from './users.service';
 import { apiKeysService } from './apiKeys.service';
 import { createChatCompletion, getProviderFromModel } from './llmProviders.service';
+import { userMemoryService } from './userMemory.service';
 import {
     StoredMsg,
     ModeratorFn,
@@ -472,7 +473,18 @@ class ConversationsService {
         const og_text = { ...message };
         //console.log(og_text)
         const messages: any[] = this.getConversationMessages(agent, conversation, message, val, ar, ccr, vai);
-        const chatRequest = this.getChatRequest(agent, messages);
+        // User Memory: the participant's saved instructions go with the request; this message may add one.
+        const chatRequest = await userMemoryService.applyTo(
+            this.getChatRequest(agent, messages),
+            metadataConversation,
+        );
+        userMemoryService.considerTurn({
+            meta: metadataConversation,
+            callerRole,
+            callerUserId,
+            userText: message.content,
+            previousReply: this.lastReplyText(conversation),
+        });
         const userTurn = await this.createMessageDoc(
             withClientMessageId(message, clientMessageId),
             conversationId,
@@ -1227,7 +1239,18 @@ class ConversationsService {
 
         const og_text = { ...message };
         const messages: any[] = this.getConversationMessages(agent, conversation, message, val, ar, ccr, vai);
-        const chatRequest = this.getChatRequest(agent, messages);
+        // User Memory, as for typed messages (the transcript is the message).
+        const chatRequest = await userMemoryService.applyTo(
+            this.getChatRequest(agent, messages),
+            metadataConversation,
+        );
+        userMemoryService.considerTurn({
+            meta: metadataConversation,
+            callerRole,
+            callerUserId,
+            userText: message.content,
+            previousReply: this.lastReplyText(conversation),
+        });
 
         const userTurn = await this.createMessageDoc(
             withClientMessageId(message, clientMessageId),
@@ -2582,6 +2605,12 @@ class ConversationsService {
         });
 
         return res;
+    };
+
+    // The assistant's most recent text reply in a transcript (context for User Memory).
+    private lastReplyText = (conversation: Message[]): string => {
+        const reply = [...(conversation ?? [])].reverse().find((m: any) => m?.role === 'assistant');
+        return typeof reply?.content === 'string' ? reply.content : '';
     };
 
     private getChatRequest = (agent: IAgent, messages: Message[]) => {
