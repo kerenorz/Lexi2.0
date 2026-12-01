@@ -1,4 +1,5 @@
 import { Pages } from '@app/App';
+import { ConversationsMenuProvider } from '@contexts/ConversationsMenuContext';
 import useActiveUser from '@hooks/useActiveUser';
 import { Box } from '@mui/system';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -33,20 +34,23 @@ const PrivateExperimentRoute = ({ TopBar, setIsOpen }) => {
     }
 
     return (
-        <Box
-            style={{
-                overflow: 'hidden',
-                maxHeight: '100vh',
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                ['--lexi-chrome-height' as any]: `${chromeHeight}px`,
-            }}
-        >
-            {/* Wrapped for measuring; the static AppBar takes real layout space. */}
-            <div ref={chromeRef}>
-                <TopBar setIsOpen={setIsOpen} />
-            </div>
-            <Outlet />
-        </Box>
+        // Shared by the TopBar (menu button) and the chat page (menu), for Conversation History.
+        <ConversationsMenuProvider experimentId={experimentId}>
+            <Box
+                style={{
+                    overflow: 'hidden',
+                    maxHeight: '100vh',
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    ['--lexi-chrome-height' as any]: `${chromeHeight}px`,
+                }}
+            >
+                {/* Wrapped for measuring; the static AppBar takes real layout space. */}
+                <div ref={chromeRef}>
+                    <TopBar setIsOpen={setIsOpen} />
+                </div>
+                <Outlet />
+            </Box>
+        </ConversationsMenuProvider>
     );
 };
 

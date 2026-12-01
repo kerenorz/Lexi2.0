@@ -1,4 +1,4 @@
-import { MessageType, AudioType } from '@root/models/AppModels';
+import { MessageType, AudioType, ConversationListItem } from '@root/models/AppModels';
 import { ApiPaths } from '../constants';
 import axiosInstance, { API_BASE_URL } from './AxiosInstance';
 import { setEmbeddedToken, withAuthHeaders } from './embeddedSession';
@@ -348,6 +348,12 @@ export const sendStreamMessage = async (
     } catch (error) {
         onError(error);
     }
+};
+
+// Conversation History: the signed-in user's own conversations in this experiment, newest first.
+export const listOwnConversations = async (experimentId: string): Promise<ConversationListItem[]> => {
+    const response = await axiosInstance.get(`/${ApiPaths.CONVERSATIONS_PATH}/mine`, { params: { experimentId } });
+    return Array.isArray(response.data) ? response.data : [];
 };
 
 export const createConversation = async (

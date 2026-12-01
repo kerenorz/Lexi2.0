@@ -1,10 +1,12 @@
 import { setActiveUser } from '@DAL/redux/reducers/activeUserReducer';
 import { logout } from '@DAL/server-requests/users';
 import { Pages } from '@app/App';
+import { useConversationsMenu } from '@contexts/ConversationsMenuContext';
 import useActiveUser from '@hooks/useActiveUser';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ExitToAppOutlinedIcon from '@mui/icons-material/ExitToAppOutlined';
+import MenuIcon from '@mui/icons-material/Menu';
 import { Box, IconButton, Menu, MenuItem, useMediaQuery } from '@mui/material';
 import theme from '@root/Theme';
 import { useState } from 'react';
@@ -26,6 +28,9 @@ const TopBar: React.FC<TopBarProps> = (props) => {
     const isLargerThanLaptop = useMediaQuery(theme.breakpoints.up('xl'));
     const [anchorEl, setAnchorEl] = useState(null);
     const open = Boolean(anchorEl);
+    // Conversation History: on a phone the conversations menu opens from here.
+    const conversationsMenu = useConversationsMenu();
+    const showMenuButton = isMobile && conversationsMenu.isEnabled && /\/e\/.+\/c\/.+/.test(location.pathname);
 
     const handleMenu = (event) => {
         setAnchorEl(event.currentTarget);
@@ -51,10 +56,21 @@ const TopBar: React.FC<TopBarProps> = (props) => {
         <StyledAppBar position="static">
             <StyledToolBar sx={{ height: '8vh', minHeight: '8vh' }}>
                 {isMobile && /\/e\/.+\/c\/.+/.test(location.pathname) ? (
-                    <StyledIconButton color="inherit" onClick={() => setIsOpen(true)} style={{}}>
-                        <ExitToAppOutlinedIcon />
-                        <AppBarText>Finish</AppBarText>
-                    </StyledIconButton>
+                    <Box display="flex" alignItems="center">
+                        {showMenuButton && (
+                            <IconButton
+                                color="inherit"
+                                aria-label="Conversations"
+                                onClick={() => conversationsMenu.setIsDrawerOpen(true)}
+                            >
+                                <MenuIcon />
+                            </IconButton>
+                        )}
+                        <StyledIconButton color="inherit" onClick={() => setIsOpen(true)} style={{}}>
+                            <ExitToAppOutlinedIcon />
+                            <AppBarText>Finish</AppBarText>
+                        </StyledIconButton>
+                    </Box>
                 ) : (
                     <Box display="flex" alignItems="center">
                         {/\/e\/.+\/c\/.+/.test(location.pathname) && (

@@ -186,6 +186,9 @@ export interface IMetadataConversation {
     lastMessageDate: Date;
     lastMessageTimestamp: number;
     conversationNumber: number;
+    // Conversation History: the chat-list label (see conversationHistory.service).
+    title?: string;
+    titleFailedAt?: number;
     agent: IAgent;
     agents?: IAgent[];
     mode?: string;

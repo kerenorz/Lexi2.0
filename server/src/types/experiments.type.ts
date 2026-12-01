@@ -117,6 +117,8 @@ export interface ExperimentFeatures {
     todaysDate?: boolean;
     // Lets the model search the web when a question needs it (OpenRouter and Gemini models, 1-1 only).
     webSearch?: boolean;
+    // Participants get a menu of their past conversations (with model-written titles) and can reopen them.
+    conversationHistory?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

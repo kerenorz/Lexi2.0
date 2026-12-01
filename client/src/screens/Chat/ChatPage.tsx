@@ -7,10 +7,13 @@ import { extractError } from '@DAL/extractError';
 import FinishConversationDialog from '@components/common/FinishConversationDialog';
 import LoadingPage from '@components/common/LoadingPage';
 import { SnackbarStatus, useSnackbar } from '@contexts/SnackbarProvider';
+import { useConversationsMenu } from '@contexts/ConversationsMenuContext';
 import { useConversationId } from '@hooks/useConversationId';
 import { useExperimentId } from '@hooks/useExperimentId';
 import useEffectAsync from '@hooks/useEffectAsync';
-import { Box, Dialog, Grid, Typography, useMediaQuery } from '@mui/material';
+import { Box, Dialog, Drawer, Grid, Typography, useMediaQuery } from '@mui/material';
+import FontSizeSwitch from '@components/common/FontSizeSwitch';
+import ConversationsMenu from './components/conversations-menu/ConversationsMenu';
 import theme, { speakerMessageColors } from '@root/Theme';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -59,7 +62,13 @@ const ChatPage: React.FC<ChatPageProps> = ({
         preConversation: null,
         postConversation: null,
     });
-    const [messageFontSize, setMessageFontSize] = useState<'sm' | 'lg'>('lg');
+    // Kept for the tab, so moving between conversations (Conversation History) keeps the choice.
+    const [messageFontSize, setMessageFontSize] = useState<'sm' | 'lg'>(() =>
+        sessionStorage.getItem('lexiMessageFontSize') === 'sm' ? 'sm' : 'lg',
+    );
+    useEffect(() => {
+        sessionStorage.setItem('lexiMessageFontSize', messageFontSize);
+    }, [messageFontSize]);
     const [surveyOpen, setIsSurveyOpen] = useState(false);
     const [isPageLoading, setIsPageLoading] = useState(true);
     const [experimentFeatures, setExperimentFeatures] = useState(null);
@@ -82,6 +91,9 @@ const ChatPage: React.FC<ChatPageProps> = ({
     // Colors of group agents currently typing. Empty = default loading dots.
     const [typingColors, setTypingColors] = useState<string[]>([]);
     const webcamRef = useRef(null);
+    // Conversation History: a menu of the participant's past conversations (experiment feature).
+    const conversationsMenu = useConversationsMenu();
+    const [hasHistoryMenu, setHasHistoryMenu] = useState(false);
 
     // Autoscroll only while the participant is at the bottom. Streaming updates ~60x/s, so
     // always scrolling would make scrolling up impossible.
@@ -148,6 +160,14 @@ const ChatPage: React.FC<ChatPageProps> = ({
             }
             setConversationForms(conversationForms);
             setExperimentFeatures(experimentFeaturesRes);
+            // Not for survey-embedded or group conversations, which the list leaves out.
+            const historyMenuOn =
+                !!experimentFeaturesRes?.conversationHistory &&
+                !metaSegment &&
+                conversation['conversationMetaData']?.mode !== 'Group';
+            setHasHistoryMenu(historyMenuOn);
+            conversationsMenu.setIsEnabled(historyMenuOn);
+            if (historyMenuOn) conversationsMenu.refresh();
             //console.log(conversation['conversation'])
             if (Array.isArray(conversation['conversation'])) {
                 setMessages(conversation['conversation'].length ? conversation['conversation'] : []);
@@ -258,18 +278,73 @@ const ChatPage: React.FC<ChatPageProps> = ({
         }
     };
     
+    // Conversation History: "New chat" reuses this conversation while nothing has been sent in it.
+    const hasUserMessage = messages.some((m) => m.role === 'user');
+    useEffect(() => {
+        conversationsMenu.setCurrentIsEmpty(!hasUserMessage);
+    }, [hasUserMessage]);
+
+    // Re-read the list once a reply has settled, so this conversation (and its title) shows up.
+    useEffect(() => {
+        if (!hasHistoryMenu || !hasUserMessage || isMessageLoading) return undefined;
+        const id = setTimeout(() => conversationsMenu.refresh(), 2500);
+        return () => clearTimeout(id);
+    }, [messages, isMessageLoading, hasHistoryMenu]);
+
+    const historyMenu = (
+        <ConversationsMenu
+            currentConversationId={conversationId}
+            footer={
+                <Box>
+                    <Typography sx={{ fontSize: '0.875rem', mb: '4px' }}>Font Size:</Typography>
+                    <FontSizeSwitch fontSize={messageFontSize} setFontSize={setMessageFontSize} />
+                </Box>
+            }
+        />
+    );
+
     return isPageLoading ? (
         <LoadingPage />
     ) : (
         <MainContainer container>
             {!isMobile && (
-                <Grid item xs={2} sm={2} md={2} lg={2} style={{ backgroundColor: '#f5f5f5' }}>
-                    <SidebarChat
-                        setIsOpen={setIsFinishDialogOpen}
-                        setMessageFontSize={setMessageFontSize}
-                        messageFontSize={messageFontSize}
-                    />
+                <Grid
+                    item
+                    xs={2}
+                    sm={2}
+                    md={2}
+                    lg={2}
+                    style={{
+                        backgroundColor: '#f5f5f5',
+                        // The conversation list scrolls inside the column, below the TopBar.
+                        ...(hasHistoryMenu
+                            ? {
+                                  height: 'calc(100dvh - var(--lexi-chrome-height, 0px))',
+                                  borderRight: '1px solid #ccc',
+                              }
+                            : {}),
+                    }}
+                >
+                    {hasHistoryMenu ? (
+                        historyMenu
+                    ) : (
+                        <SidebarChat
+                            setIsOpen={setIsFinishDialogOpen}
+                            setMessageFontSize={setMessageFontSize}
+                            messageFontSize={messageFontSize}
+                        />
+                    )}
                 </Grid>
+            )}
+            {isMobile && hasHistoryMenu && (
+                <Drawer
+                    anchor="left"
+                    open={conversationsMenu.isDrawerOpen}
+                    onClose={() => conversationsMenu.setIsDrawerOpen(false)}
+                    PaperProps={{ sx: { width: '82%', maxWidth: 340, backgroundColor: '#f5f5f5' } }}
+                >
+                    {historyMenu}
+                </Drawer>
             )}
             {cameraAccess && (
                 <ReactWebcam
@@ -385,5 +460,11 @@ const ChatPage: React.FC<ChatPageProps> = ({
 
 };
 
-export default ChatPage;
+// Keyed by conversation, so opening another conversation from the menu loads it afresh.
+const ChatPageForConversation: React.FC<ChatPageProps> = (props) => {
+    const routeConversationId = useConversationId();
+    return <ChatPage key={props.conversationId ?? routeConversationId} {...props} />;
+};
+
+export default ChatPageForConversation;
 

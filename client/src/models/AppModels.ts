@@ -330,6 +330,14 @@ export interface ExperimentFeatures {
     todaysDate?: boolean;
     // Lets the model search the web when a question needs it (OpenRouter and Gemini models, 1-1 only).
     webSearch?: boolean;
+    // A menu of the participant's past conversations, with model-written titles, that they can reopen.
+    conversationHistory?: boolean;
+}
+
+export interface ConversationListItem {
+    _id: string;
+    title: string;
+    lastMessageDate?: string;
 }
 
 export interface NewUserInfoType {

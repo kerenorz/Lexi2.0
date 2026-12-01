@@ -21,6 +21,8 @@ export const conversationsRouter = () => {
     );
 
     router.get('/conversation', authenticate, conversationsController.getConversation);
+    // Conversation History feature: the caller's own past conversations in one experiment.
+    router.get('/mine', authenticate, conversationsController.listOwnConversations);
     router.post('/message', authenticate, conversationsController.message);
     router.post('/audio', authenticate, ...conversationsController.audio);
     // GET kept for older client bundles still open in a tab.

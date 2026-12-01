@@ -155,6 +155,7 @@ export const defaultExperiment = {
         imageUpload: false,
         todaysDate: false,
         webSearch: false,
+        conversationHistory: false,
     },
 } as const;
 

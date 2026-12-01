@@ -592,6 +592,23 @@ const ExperimentForm = ({
                     </Box>
                 )}
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.conversationHistory"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Conversation History</span>
+                                    <FieldInfo text="Gives participants a menu of their past conversations, like familiar chat apps: 'New chat' plus a list they can reopen and continue, with the full context. Each conversation gets a short title written by its own model after the first exchange (a small extra request on the same key); titles are saved with the conversation and never sent back to the model. On a phone the menu opens from a button in the top bar. Single and A/B conversations; not in survey-embedded studies." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{
