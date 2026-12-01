@@ -5,7 +5,7 @@ import SendIcon from '@mui/icons-material/Send';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Button, IconButton } from '@mui/material';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     computeMessageDelayMs,
     getConversation,
@@ -37,6 +37,7 @@ import {
 } from './groupSendQueue';
 import { StyledInputBase, StyledInputBox } from './InputBox.s';
 import { prepareImageAttachment } from './imageAttachment';
+import { enterKeyHintFor, isTouchFirstDevice, shouldSendOnEnter } from './enterKey';
 
 // Idle wait before an autonomous (agent-only) round fires while the user is silent.
 const AUTONOMOUS_IDLE_MS = 6000;
@@ -922,8 +923,10 @@ const InputBox: React.FC<InputBoxProps> = ({
         });
     };
 
+    // On a phone Enter adds a line and the send button sends (see enterKey.ts).
+    const touchFirst = useMemo(isTouchFirstDevice, []);
     const handleKeyDown = (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
+        if (shouldSendOnEnter(event, touchFirst)) {
             event.preventDefault();
             handleSendMessage();
         }
@@ -1000,7 +1003,7 @@ const InputBox: React.FC<InputBoxProps> = ({
                         placeholder="Type a message…"
                         multiline
                         // `auto` so Hebrew input renders RTL and English stays LTR.
-                        inputProps={{ dir: 'auto' }}
+                        inputProps={{ dir: 'auto', enterKeyHint: enterKeyHintFor(touchFirst) }}
                         maxRows={5}
                         value={message}
                         onChange={(e) => {
