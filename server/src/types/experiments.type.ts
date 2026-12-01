@@ -121,6 +121,8 @@ export interface ExperimentFeatures {
     conversationHistory?: boolean;
     // Participants enter the study straight into an empty conversation, skipping the welcome page.
     openStraightToChat?: boolean;
+    // Participants don't see the Finish button (so the post-conversation form never opens).
+    hideFinishButton?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

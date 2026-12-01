@@ -334,6 +334,8 @@ export interface ExperimentFeatures {
     conversationHistory?: boolean;
     // Participants enter the study straight into an empty conversation, skipping the welcome page.
     openStraightToChat?: boolean;
+    // Participants don't see the Finish button (and so no post-conversation form).
+    hideFinishButton?: boolean;
 }
 
 export interface ConversationListItem {

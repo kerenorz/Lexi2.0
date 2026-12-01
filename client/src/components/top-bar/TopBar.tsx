@@ -32,19 +32,31 @@ const TopBar: React.FC<TopBarProps> = (props) => {
     // Conversation History: on a phone the conversations menu opens from here.
     const conversationsMenu = useConversationsMenu();
     const showMenuButton = isMobile && conversationsMenu.isEnabled && /\/e\/.+\/c\/.+/.test(location.pathname);
-    // Open Straight to Chat: a participant has no welcome page to go back to, so no back arrow.
+    // Participant-only options of the open experiment:
+    //  - Open Straight to Chat: no welcome page to go back to, so no back arrow.
+    //  - Hide Finish Button: no Finish button.
     const { experimentId } = useParams();
     const isParticipant = activeUser?.role === 'participant';
     const [hideBackArrow, setHideBackArrow] = useState(false);
+    const [hideFinish, setHideFinish] = useState(false);
     useEffect(() => {
         if (!experimentId || !isParticipant) {
             setHideBackArrow(false);
+            setHideFinish(false);
             return;
         }
         getExperimentFeatures(experimentId)
-            .then((features) => setHideBackArrow(!!features?.openStraightToChat))
-            .catch(() => setHideBackArrow(false));
+            .then((features) => {
+                setHideBackArrow(!!features?.openStraightToChat);
+                setHideFinish(!!features?.hideFinishButton);
+            })
+            .catch(() => {
+                setHideBackArrow(false);
+                setHideFinish(false);
+            });
     }, [experimentId, isParticipant]);
+    const isConversationPage = /\/e\/.+\/c\/.+/.test(location.pathname);
+    const showFinish = isMobile && isConversationPage && !hideFinish;
 
     const handleMenu = (event) => {
         setAnchorEl(event.currentTarget);
@@ -69,7 +81,7 @@ const TopBar: React.FC<TopBarProps> = (props) => {
     return (
         <StyledAppBar position="static">
             <StyledToolBar sx={{ height: '8vh', minHeight: '8vh' }}>
-                {isMobile && /\/e\/.+\/c\/.+/.test(location.pathname) ? (
+                {showFinish ? (
                     <Box display="flex" alignItems="center">
                         {showMenuButton && (
                             <IconButton
@@ -87,7 +99,17 @@ const TopBar: React.FC<TopBarProps> = (props) => {
                     </Box>
                 ) : (
                     <Box display="flex" alignItems="center">
-                        {/\/e\/.+\/c\/.+/.test(location.pathname) && !hideBackArrow && (
+                        {/* With Finish hidden, the conversations menu takes its place on a phone. */}
+                        {showMenuButton && (
+                            <IconButton
+                                color="inherit"
+                                aria-label="Conversations"
+                                onClick={() => conversationsMenu.setIsDrawerOpen(true)}
+                            >
+                                <MenuIcon />
+                            </IconButton>
+                        )}
+                        {isConversationPage && !hideBackArrow && (
                             <IconButton color="inherit" onClick={() => navigate(-1)} style={{ padding: '0px' }}>
                                 <ArrowBackIcon />
                             </IconButton>
