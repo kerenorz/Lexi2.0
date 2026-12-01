@@ -18,6 +18,11 @@ export const metadataConversationSchema = new Schema<IMetadataConversation>(
         userId: { type: String, required: true },
         maxMessages: { type: Number },
         isFinished: { type: Boolean, default: () => false },
+        // Conversation History feature: a short topic label for the participant's chat list, written by
+        // the conversation's model after the first exchange. Never sent back to the model.
+        title: { type: String, required: false },
+        // When writing the title last failed; it is retried later.
+        titleFailedAt: { type: Number, required: false },
         agent: { type: agentsSchema, required: true },
         agents: { type: [agentsSchema], required: false, default: undefined },
         mode: { type: String, required: false },

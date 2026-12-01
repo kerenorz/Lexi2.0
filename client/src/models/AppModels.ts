@@ -322,6 +322,14 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // A menu of the participant's past conversations, with model-written titles, that they can reopen.
+    conversationHistory?: boolean;
+}
+
+export interface ConversationListItem {
+    _id: string;
+    title: string;
+    lastMessageDate?: string;
 }
 
 export interface NewUserInfoType {

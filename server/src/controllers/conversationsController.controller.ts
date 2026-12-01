@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { conversationsService } from '../services/conversations.service';
+import { conversationHistoryService } from '../services/conversationHistory.service';
 import { requestHandler } from '../utils/requestHandler';
 import { AppError, httpStatusOf } from '../utils/errors';
 import * as path from 'path';
@@ -514,6 +515,25 @@ class ConversationsController {
         const conversationId = await conversationsService.createConversation(userId, experimentId);
         res.cookie('conversationId', conversationId, authCookieOptions);
         res.status(200).send(conversationId);
+    });
+
+    // Conversation History: the caller's own conversations in this experiment, newest first, each
+    // with a short title. Empty when the experiment does not have the feature on.
+    listOwnConversations = requestHandler(async (req: Request, res: Response) => {
+        const experimentId = req.query.experimentId;
+        if (typeof experimentId !== 'string' || !mongoose.isValidObjectId(experimentId)) {
+            throw new AppError('Invalid experimentId.', 400, 'INVALID_EXPERIMENT_ID');
+        }
+        // A participant's session belongs to one experiment; the list is always the caller's own.
+        if (req.user.role === 'participant' && req.user.experimentId !== experimentId) {
+            throw new AppError('Participant does not belong to this experiment.', 403, 'EXPERIMENT_MISMATCH');
+        }
+        const conversations = await conversationHistoryService.listOwnConversations(
+            String(req.user._id),
+            req.user.role,
+            experimentId,
+        );
+        res.status(200).send(conversations);
     });
 
     getConversation = requestHandler(async (req: Request, res: Response) => {
