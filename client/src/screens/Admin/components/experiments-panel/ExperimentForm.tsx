@@ -541,6 +541,23 @@ const ExperimentForm = ({
                     </Box>
                 )}
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.hideFinishButton"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Hide Finish Button</span>
+                                    <FieldInfo text="Participants don't get the Finish button that ends a conversation, for studies where they use the chat freely over days and come back to it. The 'After Conversation' form opens from that button, so with this on it is never shown; collect end-of-study answers another way. Researchers still see the button." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

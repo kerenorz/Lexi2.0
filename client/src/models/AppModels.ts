@@ -322,6 +322,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // Participants don't see the Finish button (and so no post-conversation form).
+    hideFinishButton?: boolean;
 }
 
 export interface NewUserInfoType {
