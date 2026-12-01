@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import theme from "@root/Theme";
 import { MessageType } from "@root/models/AppModels";
+import MessageMarkdown from "./MessageMarkdown";
 import UserAnnotation from "./UserAnnotation";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
@@ -140,16 +141,23 @@ const Message: React.FC<MessageProps> = ({
                     ) : (
                         <Typography
                             variant="body2"
+                            // A reply renders as Markdown (paragraphs, lists, cards), which must not sit in a <p>.
+                            component={isUser ? "p" : "div"}
                             // Per-message direction so Hebrew punctuation lands on the right.
                             // `auto`, not `rtl`, since English studies use this too.
                             dir="auto"
                             sx={{
-                                whiteSpace: "pre-line",
+                                // Markdown lays out a reply's lines itself; the user's own text keeps its line breaks.
+                                whiteSpace: isUser ? "pre-line" : "normal",
                                 fontSize: size === "sm" ? "1rem" : "1.25rem",
                                 fontWeight: 500,
                             }}
                         >
-                            {getFormattedMessage(message.content)}
+                            {isUser ? (
+                                getFormattedMessage(message.content)
+                            ) : (
+                                <MessageMarkdown content={message.content} />
+                            )}
                         </Typography>
                     )}
                 </Box>
