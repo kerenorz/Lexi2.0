@@ -541,6 +541,23 @@ const ExperimentForm = ({
                     </Box>
                 )}
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.chatAppLook"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Chat App Look</span>
+                                    <FieldInfo text="Styles the conversation like familiar chat apps: the participant's messages in a light grey bubble, the assistant's replies as plain text across the page with no bubble. Group conversations keep their colored bubbles, which tell the speakers apart." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

@@ -16,6 +16,8 @@ interface MessageListProps {
     typingColors?: string[];
     // Delay before the default dots show.
     typingIndicatorDelayMs?: number;
+    // Experiment option "Chat App Look" (see Message).
+    chatAppLook?: boolean;
 }
 
 const MessageList: React.FC<MessageListProps> = ({
@@ -28,6 +30,7 @@ const MessageList: React.FC<MessageListProps> = ({
     speakerColors,
     typingColors,
     typingIndicatorDelayMs = 500,
+    chatAppLook = false,
 }) => {
     // By speakerId, then speakerName. Undefined = default color.
     const resolveSpeakerColor = (message: MessageType): string | undefined => {
@@ -65,6 +68,7 @@ const MessageList: React.FC<MessageListProps> = ({
                 handleUpdateUserAnnotation={handleUpdateUserAnnotation}
                 experimentHasUserAnnotation={experimentHasUserAnnotation}
                 speakerColor={resolveSpeakerColor(message)}
+                chatAppLook={chatAppLook}
             />
         ))}
         {/* Keyed by color (speaker), not index, so a handoff shows a new bubble rather than one changing color. */}

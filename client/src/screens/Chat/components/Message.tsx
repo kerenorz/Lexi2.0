@@ -12,7 +12,13 @@ interface MessageProps {
     experimentHasUserAnnotation: boolean;
     handleUpdateUserAnnotation: (messageId, userAnnotation) => void;
     speakerColor?: string;
+    // Experiment option "Chat App Look": the participant's messages in a light grey bubble and the
+    // assistant's replies as plain text across the page, as in familiar chat apps (one-on-one only).
+    chatAppLook?: boolean;
 }
+
+// The participant's bubble in the chat-app look.
+const CHAT_APP_USER_BUBBLE = '#f0f0f0';
 
 const Message: React.FC<MessageProps> = ({
     experimentHasUserAnnotation,
@@ -21,8 +27,11 @@ const Message: React.FC<MessageProps> = ({
     role,
     handleUpdateUserAnnotation,
     speakerColor,
+    chatAppLook = false,
 }) => {
     const isUser = role === "user";
+    // A reply shown as plain text, without a bubble.
+    const isPlainReply = chatAppLook && !isUser;
     // Group messages carry speakerName: show a label and the speaker's color.
     const isGroupSpeaker = !isUser && !!message.speakerName;
     const assistantBg = isGroupSpeaker && speakerColor ? speakerColor : theme.palette.assistantMessage.main;
@@ -95,7 +104,8 @@ const Message: React.FC<MessageProps> = ({
         <Box
             sx={{
                 marginBottom: 1.5,
-                maxWidth: '80%',
+                maxWidth: isPlainReply ? '100%' : '80%',
+                width: isPlainReply ? '100%' : undefined,
                 display: 'inline-block',
                 float: isUser ? 'right' : 'left',
                 clear: 'both',
@@ -119,16 +129,29 @@ const Message: React.FC<MessageProps> = ({
                     </Typography>
                 )}
                 <Box
-                    sx={{
-                        marginBottom: 1,
-                        padding: '16px 16px 24px 16px',
-                        borderRadius: isUser ? '26px 26px 0 26px' : '26px 26px 26px 0',
-                        background: isUser ? theme.palette.userMessage.main : assistantBg,
-                        display: 'inline-block',
-                        clear: 'both',
-                        float: isUser ? 'right' : 'left',
-                        fontFamily: 'Lato',
-                    }}
+                    sx={
+                        chatAppLook
+                            ? {
+                                  marginBottom: 1,
+                                  padding: isUser ? '10px 16px' : '4px 4px 8px',
+                                  borderRadius: isUser ? '20px' : 0,
+                                  background: isUser ? CHAT_APP_USER_BUBBLE : 'transparent',
+                                  display: isUser ? 'inline-block' : 'block',
+                                  clear: 'both',
+                                  float: isUser ? 'right' : 'none',
+                                  fontFamily: 'Lato',
+                              }
+                            : {
+                                  marginBottom: 1,
+                                  padding: '16px 16px 24px 16px',
+                                  borderRadius: isUser ? '26px 26px 0 26px' : '26px 26px 26px 0',
+                                  background: isUser ? theme.palette.userMessage.main : assistantBg,
+                                  display: 'inline-block',
+                                  clear: 'both',
+                                  float: isUser ? 'right' : 'left',
+                                  fontFamily: 'Lato',
+                              }
+                    }
                 >
                 {audioUrl ? (
                         <Box sx={{ display: "flex", alignItems: "center" }}>

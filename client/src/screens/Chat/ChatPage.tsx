@@ -303,6 +303,8 @@ const ChatPage: React.FC<ChatPageProps> = ({
                                 speakerColors={isGroup ? speakerColors : undefined}
                                 typingColors={typingColors}
                                 typingIndicatorDelayMs={isGroup ? 0 : 500}
+                                // Group replies keep their colored bubbles, which tell the speakers apart.
+                                chatAppLook={!isGroup && !!experimentFeatures?.chatAppLook}
                             />
                         </MessageListContainer>
                         {segment && isPreview && (

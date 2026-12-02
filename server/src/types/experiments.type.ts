@@ -111,6 +111,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Client reveal rate for streamed text (word = 5 chars). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // Chat-app styling of the conversation (client-side only).
+    chatAppLook?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

@@ -322,6 +322,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // The participant's messages in a light grey bubble, replies as plain text (one-on-one only).
+    chatAppLook?: boolean;
 }
 
 export interface NewUserInfoType {
