@@ -340,6 +340,8 @@ export interface ExperimentFeatures {
     userMemory?: boolean;
     // On phones and tablets, Enter starts a new line in the message box and the send button sends.
     enterAddsLineOnPhones?: boolean;
+    // The participant's messages in a light grey bubble, replies as plain text (one-on-one only).
+    chatAppLook?: boolean;
 }
 
 export interface ConversationListItem {

@@ -127,6 +127,8 @@ export interface ExperimentFeatures {
     userMemory?: boolean;
     // On phones and tablets, Enter starts a new line in the message box (client-side only).
     enterAddsLineOnPhones?: boolean;
+    // Chat-app styling of the conversation (client-side only).
+    chatAppLook?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

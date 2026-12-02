@@ -160,6 +160,7 @@ export const defaultExperiment = {
         hideFinishButton: false,
         userMemory: false,
         enterAddsLineOnPhones: false,
+        chatAppLook: false,
     },
 } as const;
 
