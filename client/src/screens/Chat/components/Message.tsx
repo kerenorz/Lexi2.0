@@ -3,6 +3,7 @@ import theme from "@root/Theme";
 import { MessageType } from "@root/models/AppModels";
 import MessageMarkdown from "./MessageMarkdown";
 import UserAnnotation from "./UserAnnotation";
+import { withUserMessageLinks } from "./userMessageLinks";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 
@@ -86,7 +87,8 @@ const Message: React.FC<MessageProps> = ({
             .map((part) =>
                 part.startsWith('**') && part.endsWith('**') ? <b key={part}>{part.slice(2, -2)}</b> : part,
             );
-            return parts;
+            // Chat App Look: addresses in the participant's own message become proper links.
+            return chatAppLook && isUser ? withUserMessageLinks(parts) : parts;
         }
         else {
             // do something
