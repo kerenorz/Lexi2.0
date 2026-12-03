@@ -342,6 +342,8 @@ export interface ExperimentFeatures {
     enterAddsLineOnPhones?: boolean;
     // The participant's messages in a light grey bubble, replies as plain text (one-on-one only).
     chatAppLook?: boolean;
+    // With webSearch: the model may also open a found page and read it (OpenRouter only, capped).
+    webPageReading?: boolean;
 }
 
 export interface ConversationListItem {

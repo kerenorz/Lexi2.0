@@ -129,6 +129,8 @@ export interface ExperimentFeatures {
     enterAddsLineOnPhones?: boolean;
     // Chat-app styling of the conversation (client-side only).
     chatAppLook?: boolean;
+    // With webSearch: the model may also open a found page and read it (OpenRouter only, capped).
+    webPageReading?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

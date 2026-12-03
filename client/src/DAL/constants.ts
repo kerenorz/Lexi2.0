@@ -161,6 +161,7 @@ export const defaultExperiment = {
         userMemory: false,
         enterAddsLineOnPhones: false,
         chatAppLook: false,
+        webPageReading: false,
     },
 } as const;
 

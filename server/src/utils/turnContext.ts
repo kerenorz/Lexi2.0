@@ -30,6 +30,7 @@ export const todaysDateLine = (now: Date = new Date()): string => {
 export interface TurnContextFeatures {
     todaysDate?: boolean;
     webSearch?: boolean;
+    webPageReading?: boolean;
 }
 
 // Adds the switched-on context to a chat request built by getChatRequest. The date goes in as a
@@ -39,7 +40,7 @@ export const applyTurnContext = <R extends { messages: any[] }>(
     chatRequest: R,
     features: TurnContextFeatures | null | undefined,
     now: Date = new Date(),
-): R & { webSearch?: boolean } => {
+): R & { webSearch?: boolean; webPageReading?: boolean } => {
     if (!features) return chatRequest;
     const out: any = { ...chatRequest, messages: [...chatRequest.messages] };
     if (features.todaysDate) {
@@ -48,5 +49,7 @@ export const applyTurnContext = <R extends { messages: any[] }>(
         out.messages.splice(at, 0, { role: 'system', content: todaysDateLine(now) });
     }
     if (features.webSearch) out.webSearch = true;
+    // Opening a found page goes with search, never on its own.
+    if (features.webSearch && features.webPageReading) out.webPageReading = true;
     return out;
 };
