@@ -154,6 +154,7 @@ export const defaultExperiment = {
         streamWordsPerMinute: DEFAULT_STREAM_WPM,
         todaysDate: false,
         webSearch: false,
+        webPageReading: false,
     },
 } as const;
 

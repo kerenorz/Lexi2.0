@@ -326,6 +326,8 @@ export interface ExperimentFeatures {
     todaysDate?: boolean;
     // Lets the model search the web when a question needs it (OpenRouter and Gemini models, 1-1 only).
     webSearch?: boolean;
+    // With webSearch: the model may also open a found page and read it (OpenRouter only, capped).
+    webPageReading?: boolean;
 }
 
 export interface NewUserInfoType {

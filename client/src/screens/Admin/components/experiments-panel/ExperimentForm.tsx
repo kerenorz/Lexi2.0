@@ -516,6 +516,23 @@ const ExperimentForm = ({
             </Box>
             <Box style={{ width: '100%' }}>
                 <Controller
+                    name="experimentFeatures.webPageReading"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Web Page Reading</span>
+                                    <FieldInfo text="With Web Search on, also lets the model open a page it found and read it in full, when a search result's short snippet is not enough (schedules, opening hours, an article). The model decides when. Capped at 3 pages per reply, each cut to about 8,000 tokens; about 0.2 cents per page with a low-cost model (page fee plus reading). OpenRouter models only. The pages' content is not saved, only the reply. Some booking sites build their pages in the browser and may still come back empty." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
                     name="experimentFeatures.streamMessage"
                     control={control}
                     render={({ field }) => (

@@ -730,13 +730,32 @@ export async function openAIResponsesCompletion(
 // (the maker's own search where it has one, else Exa) and bills it on the same key.
 export const OPENROUTER_WEB_SEARCH_TOOL = { type: 'openrouter:web_search' };
 
-const openRouterParams = (chatRequest: any): any => ({
-    model: chatRequest.model,
-    messages: openRouterMessages(chatRequest.model, chatRequest.messages),
-    ...openRouterBody(chatRequest.model, chatRequest),
-    // Experiment feature Web Search (see turnContext.ts).
-    ...(chatRequest.webSearch && { tools: [OPENROUTER_WEB_SEARCH_TOOL] }),
-});
+// Experiment feature Web Page Reading: lets the model open a page it found and read it in full,
+// when a search result's short snippet is not enough. The model decides when; the caps keep the
+// cost bounded: at most 3 pages per reply, each cut to about 8,000 tokens. Exa extracts the
+// page's readable text at a fixed price per page.
+export const OPENROUTER_WEB_FETCH_TOOL = {
+    type: 'openrouter:web_fetch',
+    parameters: { engine: 'exa', max_uses: 3, max_content_tokens: 8000 },
+};
+
+export const openRouterTools = (chatRequest: any): any[] | undefined => {
+    if (!chatRequest.webSearch) return undefined;
+    return chatRequest.webPageReading
+        ? [OPENROUTER_WEB_SEARCH_TOOL, OPENROUTER_WEB_FETCH_TOOL]
+        : [OPENROUTER_WEB_SEARCH_TOOL];
+};
+
+const openRouterParams = (chatRequest: any): any => {
+    // Experiment features Web Search and Web Page Reading (see turnContext.ts).
+    const tools = openRouterTools(chatRequest);
+    return {
+        model: chatRequest.model,
+        messages: openRouterMessages(chatRequest.model, chatRequest.messages),
+        ...openRouterBody(chatRequest.model, chatRequest),
+        ...(tools && { tools }),
+    };
+};
 
 const openAIParams = (chatRequest: any): any => {
     const restricted = isOpenAIRestricted(chatRequest.model);
