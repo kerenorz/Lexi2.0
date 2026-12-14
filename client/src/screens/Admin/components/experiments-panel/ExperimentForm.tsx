@@ -490,7 +490,7 @@ const ExperimentForm = ({
                             label={
                                 <>
                                     <span>Image Upload</span>
-                                    <FieldInfo text="Adds a button next to the message box so participants can attach a picture, like in ChatGPT or Claude. The picture is shrunk to 1024px, saved with the message, and sent to the model with the text. Works in Single and A/B conversations only (not Group). The agent's model must accept images." />
+                                    <FieldInfo text="Adds a button next to the message box so participants can attach up to 5 pictures to a message, like in ChatGPT or Claude. Each picture is shrunk to 1024px, saved with the message, and sent to the model with the text. Works in Single and A/B conversations only (not Group). The agent's model must accept images." />
                                 </>
                             }
                         />

@@ -9,8 +9,8 @@ export const conversationSchema = new Schema<IConversation>(
         // (Mongoose treats '' as missing for a required String.)
         content: {
             type: String,
-            required: function (this: { image?: string }) {
-                return !this.image;
+            required: function (this: { image?: string; images?: string[] }) {
+                return !this.image && !this.images?.length;
             },
             default: '',
         },
@@ -46,8 +46,12 @@ export const conversationSchema = new Schema<IConversation>(
         // Client-sent id on user turns only (utils/clientMessageId); used to dedupe re-sends
         // and to re-sync.
         clientMessageId: { type: String, required: false },
-        // Picture attached by the participant, as a data URL. User turns only.
+        // Picture attached by the participant, as a data URL. User turns only. Messages from
+        // before several pictures were allowed; newer ones use `images`.
         image: { type: String, required: false },
+        // Pictures attached by the participant (up to 5), as data URLs. User turns only.
+        // No default, so messages without pictures store no empty list.
+        images: { type: [String], required: false, default: undefined },
     },
     { versionKey: false },
 );

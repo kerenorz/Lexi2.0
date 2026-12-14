@@ -4,6 +4,7 @@ import { MessageType } from "@root/models/AppModels";
 import UserAnnotation from "./UserAnnotation";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
+import { imagesOfMessage } from './input-box/imageAttachment';
 
 interface MessageProps {
     message: MessageType;
@@ -23,6 +24,8 @@ const Message: React.FC<MessageProps> = ({
     speakerColor,
 }) => {
     const isUser = role === "user";
+    // Pictures the participant attached: one shown large, several side by side.
+    const images = imagesOfMessage(message);
     // Group messages carry speakerName: show a label and the speaker's color.
     const isGroupSpeaker = !isUser && !!message.speakerName;
     const assistantBg = isGroupSpeaker && speakerColor ? speakerColor : theme.palette.assistantMessage.main;
@@ -139,10 +142,10 @@ const Message: React.FC<MessageProps> = ({
                         </Box>
                     ) : (
                         <>
-                            {message.image && (
+                            {images.length === 1 && (
                                 <Box
                                     component="img"
-                                    src={message.image}
+                                    src={images[0]}
                                     alt="Attached"
                                     sx={{
                                         display: 'block',
@@ -153,7 +156,34 @@ const Message: React.FC<MessageProps> = ({
                                     }}
                                 />
                             )}
-                            {(!message.image || !!message.content) && (
+                            {images.length > 1 && (
+                                <Box
+                                    sx={{
+                                        display: 'flex',
+                                        flexWrap: 'wrap',
+                                        gap: 1,
+                                        marginBottom: message.content ? 1 : 0,
+                                    }}
+                                >
+                                    {images.map((src, index) => (
+                                        <Box
+                                            key={index}
+                                            component="img"
+                                            src={src}
+                                            alt={`Attached ${index + 1}`}
+                                            sx={{
+                                                display: 'block',
+                                                width: 140,
+                                                height: 140,
+                                                maxWidth: 'calc(50% - 4px)',
+                                                objectFit: 'cover',
+                                                borderRadius: '12px',
+                                            }}
+                                        />
+                                    ))}
+                                </Box>
+                            )}
+                            {(!images.length || !!message.content) && (
                                 <Typography
                                     variant="body2"
                                     // Per-message direction so Hebrew punctuation lands on the right.

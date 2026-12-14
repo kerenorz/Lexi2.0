@@ -4,7 +4,7 @@ import { speakerMessageColors } from '@root/Theme';
 import SendIcon from '@mui/icons-material/Send';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import CloseIcon from '@mui/icons-material/Close';
-import { Box, Button, IconButton } from '@mui/material';
+import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import {
     computeMessageDelayMs,
@@ -36,7 +36,7 @@ import {
     withdrawUserBubbles,
 } from './groupSendQueue';
 import { StyledInputBase, StyledInputBox } from './InputBox.s';
-import { prepareImageAttachment } from './imageAttachment';
+import { IMAGE_LIMIT_TEXT, MAX_MESSAGE_IMAGES, prepareImageAttachment } from './imageAttachment';
 
 // Idle wait before an autonomous (agent-only) round fires while the user is silent.
 const AUTONOMOUS_IDLE_MS = 6000;
@@ -95,12 +95,15 @@ const InputBox: React.FC<InputBoxProps> = ({
     const { openSnackbar } = useSnackbar();
     const [message, setMessage] = useState('');
     const [errorMessage, setErrorMessage] = useState(null);
-    // Picture chosen for the next message, already shrunk (data URL).
-    const [pendingImage, setPendingImage] = useState<string | null>(null);
+    // Pictures chosen for the next message (up to MAX_MESSAGE_IMAGES), already shrunk (data URLs).
+    const [pendingImages, setPendingImages] = useState<string[]>([]);
     const [isPreparingImage, setIsPreparingImage] = useState(false);
+    // Shown for a few seconds after the participant picks more pictures than a message can carry.
+    const [showImageLimit, setShowImageLimit] = useState(false);
+    const imageLimitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    // Picture of the last message sent, so Resend sends it again with the text.
-    const lastSentImageRef = useRef<string | null>(null);
+    // Pictures of the last message sent, so Resend sends them again with the text.
+    const lastSentImagesRef = useRef<string[]>([]);
 
     // Latest messages for async rounds, where the `messages` closure would be stale.
     const messagesRef = useRef(messages);
@@ -316,25 +319,52 @@ const InputBox: React.FC<InputBoxProps> = ({
         if (batch.length) void reportDisplayedAt(conversationId, batch);
     };
 
+    const flashImageLimit = () => {
+        setShowImageLimit(true);
+        if (imageLimitTimerRef.current) clearTimeout(imageLimitTimerRef.current);
+        imageLimitTimerRef.current = setTimeout(() => setShowImageLimit(false), 4000);
+    };
+
+    useEffect(
+        () => () => {
+            if (imageLimitTimerRef.current) clearTimeout(imageLimitTimerRef.current);
+        },
+        [],
+    );
+
+    // Adds the picked pictures to the next message, up to MAX_MESSAGE_IMAGES in all. Past that,
+    // the first ones that fit are kept and the participant is told the limit.
     const handleImagePicked = async (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
+        const files = Array.from(event.target.files ?? []);
         // Cleared so picking the same file again still fires onChange.
         event.target.value = '';
-        if (!file) return;
+        if (!files.length) return;
+        const room = Math.max(0, MAX_MESSAGE_IMAGES - pendingImages.length);
+        if (files.length > room) flashImageLimit();
+        const toAdd = files.slice(0, room);
+        if (!toAdd.length) return;
         setIsPreparingImage(true);
         try {
-            setPendingImage(await prepareImageAttachment(file));
-        } catch (err: any) {
-            openSnackbar(err?.message || 'The picture could not be read.', SnackbarStatus.WARNING);
+            const results = await Promise.allSettled(toAdd.map((file) => prepareImageAttachment(file)));
+            const prepared = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+            const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+            if (failed) {
+                openSnackbar(failed.reason?.message || 'The picture could not be read.', SnackbarStatus.WARNING);
+            }
+            setPendingImages((current) => [...current, ...prepared].slice(0, MAX_MESSAGE_IMAGES));
         } finally {
             setIsPreparingImage(false);
         }
     };
 
     const handleSendMessage = async () => {
-        // A Resend carries the failed message's picture back with it.
-        const imageToSend: string | null = pendingImage ?? (errorMessage !== null ? lastSentImageRef.current : null);
-        if (!message && !errorMessage && !message.trim().length && !imageToSend) {
+        // A Resend carries the failed message's pictures back with it.
+        const imagesToSend: string[] = pendingImages.length
+            ? pendingImages
+            : errorMessage !== null
+              ? lastSentImagesRef.current
+              : [];
+        if (!message && !errorMessage && !message.trim().length && !imagesToSend.length) {
             openSnackbar('Message cannot be empty', SnackbarStatus.WARNING);
             return;
         }
@@ -351,16 +381,17 @@ const InputBox: React.FC<InputBoxProps> = ({
         // One id per submit (a Resend gets a new one), so re-sync and refusal find this message.
         const clientMessageId = newClientMessageId();
         // Only on 1-1 sends; the group queue carries text alone.
-        const image = !isGroup && imageToSend ? imageToSend : undefined;
-        lastSentImageRef.current = image ?? null;
+        const images = !isGroup && imagesToSend.length ? imagesToSend : undefined;
+        lastSentImagesRef.current = images ?? [];
         // The ref, not the prop: the prop can lag behind bubbles revealed since the last render.
         const conversation: MessageType[] = [
             ...messagesRef.current,
-            { content: messageContent, role: 'user', clientMessageId, ...(image && { image }) },
+            { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
         ];
         setMessages(conversation);
         setMessage('');
-        setPendingImage(null);
+        setPendingImages([]);
+        setShowImageLimit(false);
 
         // A submit cancels a pending agent-only round and refills the budget.
         if (isGroup) {
@@ -382,13 +413,13 @@ const InputBox: React.FC<InputBoxProps> = ({
                 isStreamInFlightRef.current = true;
                 streamStartedAtRef.current = null;
                 try {
-                    await runStreamedTurn(conversation, messageContent, clientMessageId, image);
+                    await runStreamedTurn(conversation, messageContent, clientMessageId, images);
                 } finally {
                     isStreamInFlightRef.current = false;
                 }
             } else {
                 const response = await sendMessage(
-                    { content: messageContent, role: 'user', clientMessageId, ...(image && { image }) },
+                    { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
                     conversationId,
                 );
                 // Humanized replies carry a pacing envelope; a plain reply's delay already elapsed.
@@ -803,7 +834,7 @@ const InputBox: React.FC<InputBoxProps> = ({
         conversation: MessageType[],
         messageContent: string,
         clientMessageId: string,
-        image?: string,
+        images?: string[],
     ) => {
         let saved: MessageType | null = null;
         let aborted = false;
@@ -837,7 +868,7 @@ const InputBox: React.FC<InputBoxProps> = ({
         revealRef.current = reveal;
 
         await sendStreamMessage(
-            { content: messageContent, role: 'user', clientMessageId, ...(image && { image }) },
+            { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
             conversationId,
             (chunk) => reveal.push(chunk),
             (savedMessage) => {
@@ -939,29 +970,62 @@ const InputBox: React.FC<InputBoxProps> = ({
                 alignItems: 'center',
             }}
         >
-            {pendingImage && errorMessage === null && (
-                <Box style={{ alignSelf: 'flex-start', position: 'relative', marginBottom: '8px' }}>
-                    <img
-                        src={pendingImage}
-                        alt="Attached"
-                        style={{ maxHeight: '96px', maxWidth: '160px', borderRadius: '12px', display: 'block' }}
-                    />
-                    <IconButton
-                        size="small"
-                        aria-label="Remove picture"
-                        onClick={() => setPendingImage(null)}
-                        style={{
-                            position: 'absolute',
-                            top: 4,
-                            right: 4,
-                            background: 'rgba(0,0,0,0.55)',
-                            color: 'white',
-                            padding: 2,
-                        }}
-                    >
-                        <CloseIcon fontSize="small" />
-                    </IconButton>
+            {pendingImages.length > 0 && errorMessage === null && (
+                <Box
+                    style={{
+                        alignSelf: 'stretch',
+                        display: 'flex',
+                        gap: '8px',
+                        // Scrolls sideways on a narrow phone instead of widening the message box:
+                        // a zero width adds nothing to the page's own width; min-width fills the row.
+                        width: 0,
+                        minWidth: '100%',
+                        overflowX: 'auto',
+                        marginBottom: '8px',
+                    }}
+                >
+                    {pendingImages.map((src, index) => (
+                        <Box key={index} style={{ position: 'relative', flex: '0 0 auto' }}>
+                            <img
+                                src={src}
+                                alt={`Attached ${index + 1}`}
+                                style={{
+                                    height: '80px',
+                                    width: '80px',
+                                    objectFit: 'cover',
+                                    borderRadius: '12px',
+                                    display: 'block',
+                                }}
+                            />
+                            <IconButton
+                                size="small"
+                                aria-label="Remove picture"
+                                onClick={() =>
+                                    setPendingImages((current) => current.filter((_, i) => i !== index))
+                                }
+                                style={{
+                                    position: 'absolute',
+                                    top: 4,
+                                    right: 4,
+                                    background: 'rgba(0,0,0,0.55)',
+                                    color: 'white',
+                                    padding: 2,
+                                }}
+                            >
+                                <CloseIcon fontSize="small" />
+                            </IconButton>
+                        </Box>
+                    ))}
                 </Box>
+            )}
+            {showImageLimit && errorMessage === null && (
+                <Typography
+                    variant="caption"
+                    role="status"
+                    style={{ alignSelf: 'flex-start', marginBottom: '6px', color: '#666' }}
+                >
+                    {IMAGE_LIMIT_TEXT}
+                </Typography>
             )}
             {errorMessage !== null ? (
                 <Button
@@ -982,17 +1046,25 @@ const InputBox: React.FC<InputBoxProps> = ({
                                 ref={fileInputRef}
                                 type="file"
                                 accept="image/*"
+                                multiple
                                 style={{ display: 'none' }}
                                 onChange={handleImagePicked}
                             />
-                            <IconButton
-                                aria-label="Attach a picture"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={isPreparingImage}
-                                style={{ alignSelf: 'center' }}
+                            <Tooltip
+                                title={pendingImages.length >= MAX_MESSAGE_IMAGES ? IMAGE_LIMIT_TEXT : ''}
+                                enterTouchDelay={0}
                             >
-                                <AddPhotoAlternateOutlinedIcon />
-                            </IconButton>
+                                {/* A span, so the tooltip still shows over a disabled button. */}
+                                <span style={{ alignSelf: 'center' }}>
+                                    <IconButton
+                                        aria-label="Attach pictures"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={isPreparingImage || pendingImages.length >= MAX_MESSAGE_IMAGES}
+                                    >
+                                        <AddPhotoAlternateOutlinedIcon />
+                                    </IconButton>
+                                </span>
+                            </Tooltip>
                         </>
                     )}
                     <StyledInputBase

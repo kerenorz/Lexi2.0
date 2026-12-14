@@ -37,8 +37,10 @@ export interface IConversation {
     move?: string | null;
     // Client-generated id; user turns only, when well-formed.
     clientMessageId?: string;
-    // Picture the participant attached, as a data URL. User turns only.
+    // Picture the participant attached, as a data URL. User turns only (older messages).
     image?: string;
+    // Pictures the participant attached (up to 5), as data URLs. User turns only.
+    images?: string[];
 }
 
 export interface IExplainable {
@@ -76,8 +78,9 @@ export interface Message {
     phaseLabel?: string | null;
     // See IConversation.clientMessageId. Never sent to a model.
     clientMessageId?: string;
-    // See IConversation.image. Sent to the model as an image part next to the text.
+    // See IConversation.image and .images. Sent to the model as image parts next to the text.
     image?: string;
+    images?: string[];
 }
 
 export interface Audio {

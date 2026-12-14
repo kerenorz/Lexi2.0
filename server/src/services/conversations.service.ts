@@ -388,8 +388,11 @@ class ConversationsService {
 
     // A picture is accepted only where the researcher turned Image Upload on, and only in 1-1:
     // group rounds build their history from text alone.
-    private assertImageAllowed = async (turn: { image?: string }, metadataConversation: any): Promise<void> => {
-        if (!turn.image) return;
+    private assertImageAllowed = async (
+        turn: { image?: string; images?: string[] },
+        metadataConversation: any,
+    ): Promise<void> => {
+        if (!turn.image && !turn.images?.length) return;
         if (metadataConversation.mode === AgentsMode.GROUP) {
             throw new AppError('Pictures are not supported in group conversations.', 400, 'IMAGES_DISABLED');
         }
@@ -2178,7 +2181,7 @@ class ConversationsService {
 
     getConversation = async (conversationId: string, isLean = false): Promise<Message[]> => {
         const returnValues = isLean
-            ? { _id: 0, role: 1, content: 1, timeDelay: 1, image: 1 }
+            ? { _id: 0, role: 1, content: 1, timeDelay: 1, image: 1, images: 1 }
             // Speaker fields exist only on group docs.
             : { _id: 1, role: 1, content: 1, timeDelay: 1, userAnnotation: 1, speakerId: 1, speakerName: 1, messageNumber: 1,
                 // Timing envelope, so a reload keeps the server's pacing.
@@ -2187,7 +2190,7 @@ class ConversationsService {
                 // For the client's re-sync. Not in the lean projection, which is sent to the model.
                 clientMessageId: 1,
                 // So a reload still shows the pictures the participant sent.
-                image: 1 };
+                image: 1, images: 1 };
 
         const conversation = await ConversationsModel.find({ conversationId }, returnValues).sort({ messageNumber: 1 });
 
@@ -2469,7 +2472,11 @@ class ConversationsService {
             message["content"] = final_message
         }
         // An attached picture is a data URL of hundreds of thousands of characters: log a marker instead.
-        console.log(message?.image ? { ...message, image: '[image]' } : message)
+        console.log(
+            message?.image || message?.images?.length
+                ? { ...message, image: message.image && '[image]', images: message.images?.map(() => '[image]') }
+                : message,
+        )
         const messages = [
             systemPrompt,
             ...conversation,
@@ -2544,6 +2551,7 @@ class ConversationsService {
             }),
             ...(message.clientMessageId != null && { clientMessageId: message.clientMessageId }),
             ...(message.image ? { image: message.image } : {}),
+            ...(message.images?.length ? { images: message.images } : {}),
             ...(extra && {
                 preTypingDelayMs: extra.preTypingDelayMs,
                 typingDurationMs: extra.typingDurationMs,

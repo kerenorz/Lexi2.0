@@ -13,7 +13,7 @@ import { ExperimentsModel } from '../models/ExperimentsModel';
 import { authCookieOptions } from '../utils/cookieOptions';
 import { withConversationLock } from '../utils/conversationLock';
 import { clientMessageIdOf } from '../utils/clientMessageId';
-import { messageImageOf } from '../utils/messageImage';
+import { messageImagesOf } from '../utils/messageImage';
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -77,19 +77,20 @@ async function assertOwnsConversation(conversationId: string, userId: string, ro
 
 // Builds the participant's turn server-side. Never forward the client's object: a forged
 // `role: 'assistant'|'system'` would be stored and replayed to the model.
-// Only `content`, a well-formed `clientMessageId` (for re-send dedup) and a valid `image` cross over.
+// Only `content`, a well-formed `clientMessageId` (for re-send dedup) and up to 5 valid pictures cross over.
 function toParticipantMessage<C extends string | Buffer>(sent: {
     content: C;
     clientMessageId?: unknown;
+    images?: unknown;
     image?: unknown;
-}): { role: 'user'; content: C; clientMessageId?: string; image?: string } {
+}): { role: 'user'; content: C; clientMessageId?: string; images?: string[] } {
     const clientMessageId = clientMessageIdOf(sent.clientMessageId);
-    const image = messageImageOf(sent.image);
+    const images = messageImagesOf(sent.images, sent.image);
     return {
         role: 'user',
         content: sent.content,
         ...(clientMessageId !== undefined && { clientMessageId }),
-        ...(image !== undefined && { image }),
+        ...(images !== undefined && { images }),
     };
 }
 

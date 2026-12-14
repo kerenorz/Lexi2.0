@@ -4,6 +4,8 @@ import { AppError } from './errors';
 // before sending, so a real one is a few hundred KB; the cap only stops abuse.
 export const MESSAGE_IMAGE_PATTERN = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
 export const MESSAGE_IMAGE_MAX_CHARS = 8_000_000;
+// Pictures one message may carry, as in familiar chat apps. The client enforces it too.
+export const MAX_MESSAGE_IMAGES = 5;
 
 // Undefined when nothing was attached. A malformed or oversized picture is refused, not dropped:
 // the participant would otherwise get a reply that ignores what they sent.
@@ -13,6 +15,20 @@ export const messageImageOf = (value: unknown): string | undefined => {
         throw new AppError('The attached image could not be read. Please try a different picture.', 400, 'INVALID_IMAGE');
     }
     return value;
+};
+
+// The pictures attached to a message: `images` (a list), or `image` from a client that sends one.
+// Undefined when there are none. More than MAX_MESSAGE_IMAGES, or any unreadable one, is refused.
+export const messageImagesOf = (images: unknown, image?: unknown): string[] | undefined => {
+    const sent = images == null ? (image == null || image === '' ? [] : [image]) : images;
+    if (!Array.isArray(sent)) {
+        throw new AppError('The attached images could not be read. Please try again.', 400, 'INVALID_IMAGE');
+    }
+    if (sent.length > MAX_MESSAGE_IMAGES) {
+        throw new AppError(`You can attach up to ${MAX_MESSAGE_IMAGES} images.`, 400, 'INVALID_IMAGE');
+    }
+    const valid = sent.map((value) => messageImageOf(value)).filter((value): value is string => !!value);
+    return valid.length ? valid : undefined;
 };
 
 // Splits a data URL into its media type and base64 body (Anthropic and Gemini want them apart).
