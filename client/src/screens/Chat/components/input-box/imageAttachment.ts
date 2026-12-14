@@ -3,6 +3,16 @@
 export const IMAGE_MAX_SIDE_PX = 1024;
 export const IMAGE_JPEG_QUALITY = 0.85;
 
+// Pictures one message may carry, as in familiar chat apps. The server refuses more.
+export const MAX_MESSAGE_IMAGES = 5;
+export const IMAGE_LIMIT_TEXT = `You can attach up to ${MAX_MESSAGE_IMAGES} images.`;
+
+// The pictures a message carries: `images`, or `image` on messages sent before several were allowed.
+export const imagesOfMessage = (message: { image?: string; images?: string[] }): string[] => {
+    if (message.images?.length) return message.images;
+    return message.image ? [message.image] : [];
+};
+
 const readAsDataUrl = (file: Blob): Promise<string> =>
     new Promise((resolve, reject) => {
         const reader = new FileReader();

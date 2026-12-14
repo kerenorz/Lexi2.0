@@ -312,9 +312,9 @@ export const openRouterBody = (model: string, sampling: RequestedSampling): Reco
     return body;
 };
 
-// Pictures a message carries: `image` on a stored turn, `images` once merged.
+// Pictures a message carries: `images` (newer turns, and turns once merged) or `image` (older turns).
 export const imagesOf = (m: any): string[] => {
-    if (Array.isArray(m?.images)) return m.images;
+    if (Array.isArray(m?.images) && m.images.length) return [...m.images];
     return m?.image ? [m.image] : [];
 };
 

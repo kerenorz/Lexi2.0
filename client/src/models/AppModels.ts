@@ -26,8 +26,10 @@ export interface MessageType {
     // Client-generated id for user messages, persisted by the server. Used to re-sync and
     // withdraw messages. See clientMessageId.ts.
     clientMessageId?: string;
-    // Picture the participant attached, as a data URL. User messages only.
+    // Picture the participant attached, as a data URL. User messages only (older messages).
     image?: string;
+    // Pictures the participant attached (up to 5), as data URLs. User messages only.
+    images?: string[];
 }
 
 export interface AudioType {
