@@ -77,7 +77,7 @@ import { makeRng, mulberry32 } from '../utils/seededRandom';
 import { AppError } from '../utils/errors';
 import { applyTurnContext } from '../utils/turnContext';
 import { CONVERSATION_LOCK_MAX_HOLD_MS } from '../utils/conversationLock';
-import { openStoppableReply, ReplyStoppedError, sharedStart } from '../utils/replyStop';
+import { openStoppableReply, ReplyStoppedError, sharedStart, withReplyStop } from '../utils/replyStop';
 import { CurrentStateModels } from '../models/CurrentStateModels';
 import fetch from "node-fetch";
 import Meyda from 'meyda';
@@ -522,24 +522,22 @@ class ConversationsService {
         let assistantMessage = '';
         let stoppedByUser = false;
         if (streamResponse && !humanized && !splitting) {
-            // Stop Button: a stop ends the provider call at its next piece of text; the round then
-            // saves what was written so far, and the stop request trims it to what was shown.
-            const stop = (await this.isStopButtonOnFor(metadataConversation))
-                ? openStoppableReply(conversationId)
-                : null;
+            // Stop Button: a stop ends the provider call at once, even before any text; the round
+            // then saves what was written so far, and the stop request trims it to what was shown.
+            const stop =
+                clientMessageId && (await this.isStopButtonOnFor(metadataConversation))
+                    ? openStoppableReply(conversationId, clientMessageId)
+                    : null;
             let written = '';
+            const complete = () =>
+                createChatCompletion(decryptedKey, provider, chatRequest, true, async (chunk) => {
+                    if (stop?.requested) throw new ReplyStoppedError();
+                    written += chunk;
+                    await streamResponse(chunk);
+                });
             try {
-                assistantMessage = await createChatCompletion(
-                    decryptedKey,
-                    provider,
-                    chatRequest,
-                    true,
-                    async (chunk) => {
-                        if (stop?.requested) throw new ReplyStoppedError();
-                        written += chunk;
-                        await streamResponse(chunk);
-                    },
-                );
+                if (stop?.requested) throw new ReplyStoppedError();
+                assistantMessage = stop ? await withReplyStop(stop.signal, complete) : await complete();
             } catch (err) {
                 // The provider layer may wrap the error, so the flag decides, not its type.
                 if (!stop?.requested) throw err;
@@ -550,6 +548,13 @@ class ConversationsService {
             }
         } else {
             assistantMessage = await createChatCompletion(decryptedKey, provider, chatRequest, false);
+        }
+        // Stopped before any text: the participant's message stays, with no reply.
+        if (stoppedByUser && !assistantMessage.trim()) {
+            await ConversationsModel.updateOne({ _id: userTurn._id }, { $set: { replyStoppedBeforeText: true } });
+            await this.countUserRound(conversationId, round);
+            await this.evaluateSegmentAfterRound(conversationId, metadataConversation);
+            return [];
         }
         // Before either persist branch. A streamed whitespace reply is replaced by the error frame.
         assertReplyHasText(assistantMessage);
@@ -2246,8 +2251,9 @@ class ConversationsService {
 
     // Stop Button: the participant stopped the reply to their message `clientMessageId` after seeing
     // `shownContent`. The transcript keeps only that part, so later rounds send the model what the
-    // participant saw; all the model had written goes to fullContent. Call inside the conversation
-    // lock, so the round has saved its reply. Null when there is no saved reply to that message.
+    // participant saw; all the model had written goes to fullContent. If nothing was shown, the
+    // reply leaves the transcript (kept on the participant's message as unshownReply). Call inside
+    // the conversation lock, so the round has saved its reply. Null when no reply stays.
     stopReply = async (
         conversationId: string,
         clientMessageId: string,
@@ -2263,7 +2269,31 @@ class ConversationsService {
             role: 'assistant',
             messageNumber: userTurn.messageNumber + 1,
         }).lean();
+        // Stopped before any text: the round saved no reply and marked the message itself.
         if (!reply) return null;
+
+        if (!/\S/.test(shownContent)) {
+            // A split reply is several messages; they all go.
+            const parts = reply.segmentGroupId
+                ? await ConversationsModel.find(
+                      { conversationId, role: 'assistant', segmentGroupId: reply.segmentGroupId },
+                      { content: 1 },
+                  )
+                      .sort({ messageNumber: 1 })
+                      .lean()
+                : [reply];
+            await ConversationsModel.deleteMany({ _id: { $in: parts.map((p) => p._id) } });
+            await ConversationsModel.updateOne(
+                { _id: userTurn._id },
+                {
+                    $set: {
+                        replyStoppedBeforeText: true,
+                        unshownReply: parts.map((p) => p.content).join('\n\n'),
+                    },
+                },
+            );
+            return null;
+        }
 
         let { content } = reply;
         // Only once: a repeated stop must not trim the trimmed text again.

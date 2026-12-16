@@ -13,6 +13,7 @@ import Anthropic, {
 import { GoogleGenAI } from '@google/genai';
 import { LLMProvider } from '../types';
 import { AppError, isAppError } from '../utils/errors';
+import { currentReplyStopSignal, ReplyStoppedError } from '../utils/replyStop';
 import { getCatalogueModel, OpenRouterParam, OpenRouterRoute } from '../constants/modelCatalogue';
 import { splitDataUrl } from '../utils/messageImage';
 
@@ -621,6 +622,14 @@ export async function watchStream<T>(run: (watch: StreamWatch) => Promise<T>, be
 
     let textBegun = false;
 
+    // Stop Button: the participant's stop aborts this attempt too, even before any text.
+    const stopSignal = currentReplyStopSignal();
+    let stopped = false;
+    const onStop = () => {
+        stopped = true;
+        controller.abort();
+    };
+
     const disarm = () => clearTimeout(timer);
     // Start the clock at the limit for this stage of the reply.
     const arm = () => {
@@ -638,24 +647,29 @@ export async function watchStream<T>(run: (watch: StreamWatch) => Promise<T>, be
             // Clock stays stopped while the caller handles the part.
             disarm();
             // Abort raced a part: the attempt fails anyway, so show nothing more.
-            if (stalled) return;
+            if (stalled || stopped) return;
             if (carriesText(part)) textBegun = true;
             yield part;
             arm();
         }
     }
 
+    if (stopSignal?.aborted) throw new ReplyStoppedError();
+    stopSignal?.addEventListener('abort', onStop, { once: true });
     arm();
     try {
         const result = await run({ signal: controller.signal, parts });
+        if (stopped) throw new ReplyStoppedError();
         // OpenAI ends an aborted stream quietly; only the flag marks it as cut.
         if (stalled) throw stalled;
         return result;
     } catch (err) {
+        if (stopped) throw new ReplyStoppedError();
         // Whatever the SDK made of the abort, it was ours.
         throw stalled ?? err;
     } finally {
         disarm();
+        stopSignal?.removeEventListener('abort', onStop);
     }
 }
 

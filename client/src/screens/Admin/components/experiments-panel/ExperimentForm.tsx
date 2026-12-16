@@ -619,7 +619,7 @@ const ExperimentForm = ({
                                     label={
                                         <>
                                             <span>Stop Button</span>
-                                            <FieldInfo text="While a reply is being typed out, the send button becomes a stop button. Pressing it stops the reply where it is; the part already shown stays in the chat, and the model's next turns see only that part. If the model was still writing, its call is ended. The saved message is marked stoppedByUser, and fullContent keeps everything the model had written by then, which participants never see. One-on-one conversations only; replies with Human Deception or splitting are not streamed, so they have no stop button." />
+                                            <FieldInfo text="From the moment a message is sent until its reply is fully typed out, the send button becomes a stop button. Pressing it stops the reply where it is; the part already shown stays in the chat, and the model's next turns see only that part. If the model was still writing (or still searching), its call is ended. The saved reply is marked stoppedByUser, and fullContent keeps everything the model had written by then, which participants never see. Stopped before any text: the participant's message stays with no reply, marked replyStoppedBeforeText, and unshownReply keeps any text the model had already written. One-on-one conversations only; replies with Human Deception or splitting are not streamed, so they have no stop button." />
                                         </>
                                     }
                                 />

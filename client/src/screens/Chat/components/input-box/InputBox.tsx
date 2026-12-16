@@ -882,11 +882,6 @@ const InputBox: React.FC<InputBoxProps> = ({
                 const isFirst = !bubbleCreated;
                 bubbleCreated = true;
                 shown = visible;
-                // Only once text shows, so a stopped reply always has something to keep.
-                if (isFirst && allowStop) {
-                    stopReplyRef.current = stopReply;
-                    setCanStopReply(true);
-                }
                 setMessages((prevMessages) => {
                     const lastMessage = prevMessages[prevMessages.length - 1];
                     if (isFirst || !lastMessage || lastMessage.role !== 'assistant') {
@@ -899,6 +894,11 @@ const InputBox: React.FC<InputBoxProps> = ({
             onComplete: () => resolveReveal(),
         });
         revealRef.current = reveal;
+        // From the moment of sending: a stop before any text leaves the message without a reply.
+        if (allowStop) {
+            stopReplyRef.current = stopReply;
+            setCanStopReply(true);
+        }
 
         await sendStreamMessage(
             { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
@@ -919,6 +919,9 @@ const InputBox: React.FC<InputBoxProps> = ({
             // Buffered segments instead of a stream; the X-Lexi-Reveal header says how to show them.
             // No header: humanized, play with the indicator. 'typewriter': split reply, type each out.
             async (segments, revealStyle) => {
+                // A paced reply is played out whole; it has no stop.
+                stopReplyRef.current = null;
+                setCanStopReply(false);
                 aborted = true;
                 reveal.cancel();
                 resolveReveal();
@@ -956,8 +959,18 @@ const InputBox: React.FC<InputBoxProps> = ({
             // Awaited so the next message waits until the server has saved the stopped reply.
             const stored = await stopped;
             // Unconfirmed: the bubble keeps the shown text, without an id (so no rating control).
-            if (stored) finalizeStreamedReply(stored);
-            else setIsMessageLoading(false);
+            if (stored) {
+                finalizeStreamedReply(stored);
+                return;
+            }
+            setIsMessageLoading(false);
+            // No reply stays (stopped before any text): drop a bubble that held only blank space.
+            if (bubbleCreated && !/\S/.test(shown)) {
+                setMessages((prevMessages) => {
+                    const last = prevMessages[prevMessages.length - 1];
+                    return last?.role === 'assistant' && !last._id ? prevMessages.slice(0, -1) : prevMessages;
+                });
+            }
             return;
         }
         if (aborted || !saved) return;
