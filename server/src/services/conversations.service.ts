@@ -83,6 +83,7 @@ import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import path from "path";
 import os from "os";
 import { v4 as uuidv4 } from 'uuid';
+import { stripCitationMarkers } from '../utils/citationMarkers';
 
 ffmpeg.setFfmpegPath(ffmpegPath.path);
 
@@ -2512,7 +2513,11 @@ class ConversationsService {
 
         // Every message write goes through here, and so through asMessageNumberConflict.
         const res = await ConversationsModel.create({
-            content: message.content,
+            // A reply is saved without the source markers some models put in it (see citationMarkers).
+            content:
+                message.role === 'assistant' && typeof message.content === 'string'
+                    ? stripCitationMarkers(message.content)
+                    : message.content,
             role: message.role,
             conversationId,
             messageNumber,

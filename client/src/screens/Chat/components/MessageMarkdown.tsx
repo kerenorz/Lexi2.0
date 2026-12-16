@@ -1,6 +1,6 @@
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import { Box } from '@mui/material';
-import { createContext, useContext } from 'react';
+import { createContext, isValidElement, useContext } from 'react';
 import ReactMarkdown, { Components } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
@@ -38,8 +38,13 @@ export const siteNameOf = (href: string): string => {
     }
 };
 
-const textOf = (children: React.ReactNode): string =>
-    Array.isArray(children) ? children.map(textOf).join('') : typeof children === 'string' ? children : '';
+// The words of a link, bold and italic included ("[**Title**](url)" reads as "Title").
+const textOf = (children: React.ReactNode): string => {
+    if (Array.isArray(children)) return children.map(textOf).join('');
+    if (typeof children === 'string' || typeof children === 'number') return String(children);
+    if (isValidElement<{ children?: React.ReactNode }>(children)) return textOf(children.props.children);
+    return '';
+};
 
 // True when a link's text says nothing beyond the address itself ("booking.com", a pasted URL).
 const isJustTheAddress = (text: string, href: string): boolean => {
@@ -52,6 +57,21 @@ const isJustTheAddress = (text: string, href: string): boolean => {
     const site = siteNameOf(href).toLowerCase();
     return !plain || plain === site || plain.startsWith(`${site}/`) || href.toLowerCase().includes(plain);
 };
+
+// Some models (OpenAI's, when they search the web) mark their sources inline with private-use
+// characters around ids that point into the search results, e.g. "<U+E200>cite<U+E202>turn0search0<U+E201>".
+// They are not links and show as empty boxes, so they are hidden: in replies saved before the server
+// dropped them, and while a reply is still arriving (a marker cut off at the end goes too).
+const CITATION_MARKER = /[\uE000-\uF8FF]?cite(?:[\uE000-\uF8FF][A-Za-z0-9_]+)+[\uE000-\uF8FF]?/g;
+const CITATION_MARKER_CUT_OFF = /[\uE000-\uF8FF]cite(?:[\uE000-\uF8FF][A-Za-z0-9_]*)*$/;
+const PRIVATE_USE = /[\uE000-\uF8FF]/g;
+
+export const stripCitationMarkers = (content: string): string =>
+    content
+        .replace(CITATION_MARKER, '')
+        .replace(CITATION_MARKER_CUT_OFF, '')
+        .replace(PRIVATE_USE, '')
+        .replace(/[ \t]+$/gm, '');
 
 // Search-grounded replies often cite as "...sentence. ([site](url))"; drop the wrapping parentheses
 // so the chip or card does not end up as "( )".
@@ -289,7 +309,7 @@ const components: Components = {
 const MessageMarkdown: React.FC<{ content: unknown }> = ({ content }) =>
     typeof content === 'string' ? (
         <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
-            {tidyCitations(content)}
+            {tidyCitations(stripCitationMarkers(content))}
         </ReactMarkdown>
     ) : null;
 
