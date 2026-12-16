@@ -2268,7 +2268,9 @@ class ConversationsService {
         let { content } = reply;
         // Only once: a repeated stop must not trim the trimmed text again.
         if (reply.fullContent === undefined || reply.fullContent === null) {
-            const shown = sharedStart(shownContent, reply.content);
+            // Saved replies are stored without citation markers (createMessageDoc); the shown text
+            // may still hold them, and the screen never displayed them.
+            const shown = sharedStart(stripCitationMarkers(shownContent), reply.content);
             const update: { stoppedByUser: boolean; content?: string; fullContent?: string } = {
                 stoppedByUser: true,
             };
