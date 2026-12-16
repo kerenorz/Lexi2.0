@@ -15,6 +15,7 @@ import remarkGfm from 'remark-gfm';
 type HastNode = {
     type?: string;
     tagName?: string;
+    value?: string;
     properties?: Record<string, unknown>;
     children?: HastNode[];
 };
@@ -26,6 +27,22 @@ const hrefsIn = (node: HastNode | undefined, found: Set<string> = new Set()): Se
     }
     node.children?.forEach((child) => hrefsIn(child, found));
     return found;
+};
+
+// The direction of a block, from the first letter in its text: Hebrew or Arabic reads right to
+// left, Latin, Greek or Cyrillic left to right. Lists and quotes need this set from here: their
+// lines each carry dir="auto", and a browser skips those when it works out dir="auto" for the
+// block around them, so the block fell back to left to right and its numbers and bullets sat on
+// the left of Hebrew text.
+const plainTextOf = (node: HastNode | undefined): string =>
+    !node ? '' : node.type === 'text' ? node.value ?? '' : (node.children ?? []).map(plainTextOf).join('');
+
+const FIRST_STRONG_LETTER = /([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])|([A-Za-z\u00C0-\u024F\u0370-\u04FF])/;
+
+const directionOf = (node: HastNode | undefined): 'rtl' | 'ltr' | 'auto' => {
+    const match = FIRST_STRONG_LETTER.exec(plainTextOf(node));
+    if (!match) return 'auto';
+    return match[1] ? 'rtl' : 'ltr';
 };
 
 const isWebLink = (href: string | undefined): href is string => !!href && /^https?:\/\//i.test(href);
@@ -155,7 +172,11 @@ const List: React.FC<ListProps & { tag: 'ul' | 'ol' }> = ({ tag, node, children 
     if (isCardList(node)) {
         return (
             <CardListContext.Provider value>
-                <Box component={tag} dir="auto" sx={{ listStyle: 'none', margin: '0.4em 0', padding: 0 }}>
+                <Box
+                    component={tag}
+                    dir={directionOf(node)}
+                    sx={{ listStyle: 'none', margin: '0.4em 0', padding: 0 }}
+                >
                     {children}
                 </Box>
             </CardListContext.Provider>
@@ -163,7 +184,7 @@ const List: React.FC<ListProps & { tag: 'ul' | 'ol' }> = ({ tag, node, children 
     }
     return (
         <CardListContext.Provider value={false}>
-            <Box component={tag} dir="auto" sx={listStyle}>
+            <Box component={tag} dir={directionOf(node)} sx={listStyle}>
                 {children}
             </Box>
         </CardListContext.Provider>
@@ -291,10 +312,10 @@ const components: Components = {
             </Box>
         </Box>
     ),
-    blockquote: ({ children }) => (
+    blockquote: ({ node, children }) => (
         <Box
             component="blockquote"
-            dir="auto"
+            dir={directionOf(node as HastNode)}
             sx={{
                 margin: '0.4em 0',
                 paddingInlineStart: '0.8em',
