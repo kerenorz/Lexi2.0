@@ -77,6 +77,7 @@ import { makeRng, mulberry32 } from '../utils/seededRandom';
 import { AppError } from '../utils/errors';
 import { applyTurnContext } from '../utils/turnContext';
 import { CONVERSATION_LOCK_MAX_HOLD_MS } from '../utils/conversationLock';
+import { openStoppableReply, ReplyStoppedError, sharedStart } from '../utils/replyStop';
 import { CurrentStateModels } from '../models/CurrentStateModels';
 import fetch from "node-fetch";
 import Meyda from 'meyda';
@@ -519,8 +520,34 @@ class ConversationsService {
 
         // HD and split replies are generated buffered; must agree with the controller's gate.
         let assistantMessage = '';
+        let stoppedByUser = false;
         if (streamResponse && !humanized && !splitting) {
-            assistantMessage = await createChatCompletion(decryptedKey, provider, chatRequest, true, streamResponse);
+            // Stop Button: a stop ends the provider call at its next piece of text; the round then
+            // saves what was written so far, and the stop request trims it to what was shown.
+            const stop = (await this.isStopButtonOnFor(metadataConversation))
+                ? openStoppableReply(conversationId)
+                : null;
+            let written = '';
+            try {
+                assistantMessage = await createChatCompletion(
+                    decryptedKey,
+                    provider,
+                    chatRequest,
+                    true,
+                    async (chunk) => {
+                        if (stop?.requested) throw new ReplyStoppedError();
+                        written += chunk;
+                        await streamResponse(chunk);
+                    },
+                );
+            } catch (err) {
+                // The provider layer may wrap the error, so the flag decides, not its type.
+                if (!stop?.requested) throw err;
+                assistantMessage = written;
+                stoppedByUser = true;
+            } finally {
+                stop?.close();
+            }
         } else {
             assistantMessage = await createChatCompletion(decryptedKey, provider, chatRequest, false);
         }
@@ -624,6 +651,9 @@ class ConversationsService {
                 : undefined,
             phaseStamp,
         );
+        if (stoppedByUser) {
+            await ConversationsModel.updateOne({ _id: savedMessage._id }, { $set: { stoppedByUser: true } });
+        }
 
         await this.countUserRound(conversationId, round);
         await this.evaluateSegmentAfterRound(conversationId, metadataConversation);
@@ -2202,6 +2232,61 @@ class ConversationsService {
             role: 'user',
         });
         return userTurns > (meta.messagesNumber ?? 0);
+    };
+
+    // Stop Button: on where the researcher turned it on, and only in 1-1.
+    private isStopButtonOnFor = async (metadataConversation: any): Promise<boolean> => {
+        if (metadataConversation.mode === AgentsMode.GROUP) return false;
+        const features = await experimentsService.getExperimentFeatures(String(metadataConversation.experimentId));
+        return !!features?.stopButton;
+    };
+
+    isStopButtonOn = async (conversationId: string): Promise<boolean> =>
+        this.isStopButtonOnFor(await this.getConversationMetadata(conversationId));
+
+    // Stop Button: the participant stopped the reply to their message `clientMessageId` after seeing
+    // `shownContent`. The transcript keeps only that part, so later rounds send the model what the
+    // participant saw; all the model had written goes to fullContent. Call inside the conversation
+    // lock, so the round has saved its reply. Null when there is no saved reply to that message.
+    stopReply = async (
+        conversationId: string,
+        clientMessageId: string,
+        shownContent: string,
+    ): Promise<Message | null> => {
+        const userTurn = await ConversationsModel.findOne(
+            { conversationId, role: 'user', clientMessageId },
+            { messageNumber: 1 },
+        ).lean();
+        if (!userTurn) return null;
+        const reply = await ConversationsModel.findOne({
+            conversationId,
+            role: 'assistant',
+            messageNumber: userTurn.messageNumber + 1,
+        }).lean();
+        if (!reply) return null;
+
+        let { content } = reply;
+        // Only once: a repeated stop must not trim the trimmed text again.
+        if (reply.fullContent === undefined || reply.fullContent === null) {
+            const shown = sharedStart(shownContent, reply.content);
+            const update: { stoppedByUser: boolean; content?: string; fullContent?: string } = {
+                stoppedByUser: true,
+            };
+            // Nothing shown in common (an empty reply cannot be saved), or all of it: keep the reply.
+            if (shown.trim() && shown.length < reply.content.length) {
+                content = shown.trimEnd();
+                update.content = content;
+                update.fullContent = reply.content;
+            }
+            await ConversationsModel.updateOne({ _id: reply._id }, { $set: update });
+        }
+        return {
+            _id: reply._id,
+            role: 'assistant',
+            content,
+            timeDelay: reply.timeDelay,
+            userAnnotation: reply.userAnnotation,
+        } as Message;
     };
 
     getConversation = async (conversationId: string, isLean = false): Promise<Message[]> => {

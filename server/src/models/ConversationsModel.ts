@@ -52,6 +52,10 @@ export const conversationSchema = new Schema<IConversation>(
         // Pictures attached by the participant (up to 5), as data URLs. User turns only.
         // No default, so messages without pictures store no empty list.
         images: { type: [String], required: false, default: undefined },
+        // Stop Button: the participant stopped this reply. `content` is then the part they saw, and
+        // fullContent all the model had written by then. Never sent to the browser or a model.
+        stoppedByUser: { type: Boolean, required: false },
+        fullContent: { type: String, required: false },
     },
     { versionKey: false },
 );

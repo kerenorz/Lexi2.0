@@ -41,6 +41,9 @@ export interface IConversation {
     image?: string;
     // Pictures the participant attached (up to 5), as data URLs. User turns only.
     images?: string[];
+    // Stop Button: see ConversationsModel.
+    stoppedByUser?: boolean;
+    fullContent?: string;
 }
 
 export interface IExplainable {

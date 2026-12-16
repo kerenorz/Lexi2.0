@@ -14,6 +14,7 @@ import { MetadataConversationsModel } from '../models/MetadataConversationsModel
 import { ExperimentsModel } from '../models/ExperimentsModel';
 import { authCookieOptions } from '../utils/cookieOptions';
 import { withConversationLock } from '../utils/conversationLock';
+import { requestReplyStop } from '../utils/replyStop';
 import { clientMessageIdOf } from '../utils/clientMessageId';
 import { messageImagesOf } from '../utils/messageImage';
 
@@ -632,6 +633,33 @@ class ConversationsController {
         await conversationsService.reportDisplayedAt(conversationId, displays);
 
         res.status(200).send();
+    });
+
+    // Stop Button: the participant stopped the reply being shown. Ends its provider call if it is
+    // still being written, then, once the round has saved it, keeps only the part they saw.
+    stopReply = requestHandler(async (req: Request, res: Response) => {
+        const { conversationId, clientMessageId, shownContent } = req.body ?? {};
+        if (typeof conversationId !== 'string' || !mongoose.isValidObjectId(conversationId)) {
+            throw new AppError('Invalid conversationId.', 400, 'INVALID_CONVERSATION_ID');
+        }
+        if (typeof clientMessageId !== 'string' || !clientMessageId || typeof shownContent !== 'string') {
+            throw new AppError('Invalid stop request.', 400, 'INVALID_MESSAGE_FORMAT');
+        }
+        await verifyConversationOwnership(conversationId, req.user._id, req.user.role);
+        if (!(await conversationsService.isStopButtonOn(conversationId))) {
+            throw new AppError(
+                'Stopping a reply is not enabled for this conversation.',
+                403,
+                'INSUFFICIENT_PERMISSIONS',
+            );
+        }
+
+        // Before the lock: the round holds it until the reply is saved.
+        requestReplyStop(conversationId);
+        const message = await withConversationLock(conversationId, () =>
+            conversationsService.stopReply(conversationId, clientMessageId, shownContent),
+        );
+        res.status(200).send({ message });
     });
 
     private validateMessage(message: string): void {

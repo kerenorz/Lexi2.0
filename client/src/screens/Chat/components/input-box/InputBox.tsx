@@ -2,6 +2,7 @@ import { SnackbarStatus, useSnackbar } from '@contexts/SnackbarProvider';
 import { MessageType } from '@models/AppModels';
 import { speakerMessageColors } from '@root/Theme';
 import SendIcon from '@mui/icons-material/Send';
+import StopCircleIcon from '@mui/icons-material/StopCircle';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
@@ -16,6 +17,7 @@ import {
     sendGroupStream,
     sendMessage,
     sendStreamMessage,
+    stopStreamedReply,
 } from '../../../../DAL/server-requests/conversations';
 import { extractError } from '../../../../DAL/extractError';
 import { TERMINAL_ERROR_REASONS } from '../../../../DAL/errorReasons';
@@ -76,6 +78,8 @@ interface InputBoxProps {
     onRoundEnd?: () => Promise<{ isOpen: boolean } | null>;
     // Experiment option "Enter Adds a Line on Phones": on a touch device Enter starts a new line.
     enterAddsLineOnTouch?: boolean;
+    // Stop Button: while a 1-1 streamed reply is typed out, the send button stops it.
+    allowStop?: boolean;
 }
 
 const InputBox: React.FC<InputBoxProps> = ({
@@ -95,6 +99,7 @@ const InputBox: React.FC<InputBoxProps> = ({
     isSegmented = false,
     onRoundEnd,
     enterAddsLineOnTouch = false,
+    allowStop = false,
 }) => {
     const { openSnackbar } = useSnackbar();
     const [message, setMessage] = useState('');
@@ -123,6 +128,9 @@ const InputBox: React.FC<InputBoxProps> = ({
     const streamStartedAtRef = useRef<number | null>(null);
     // Held so unmount can finish the reveal instead of freezing a half-typed bubble.
     const revealRef = useRef<StreamReveal | null>(null);
+    // Stop Button: stops the reply being typed out; set only while it can be stopped.
+    const stopReplyRef = useRef<(() => void) | null>(null);
+    const [canStopReply, setCanStopReply] = useState(false);
 
     // Agent-only rounds while the participant is idle: remaining budget and idle timer.
     const autonomousBudgetRef = useRef(0);
@@ -844,11 +852,26 @@ const InputBox: React.FC<InputBoxProps> = ({
         let aborted = false;
         // Outside the updater because React may call updaters twice.
         let bubbleCreated = false;
+        // Stop Button: the text on screen, and the server's answer once stopped.
+        let shown = '';
+        let stopped: Promise<MessageType | null> | null = null;
+        const streamAbort = new AbortController();
 
         let resolveReveal!: () => void;
         const revealFinished = new Promise<void>((resolve) => {
             resolveReveal = resolve;
         });
+
+        // Freeze the bubble as it is, stop reading the stream, and tell the server what was shown.
+        const stopReply = () => {
+            if (stopped || aborted) return;
+            stopReplyRef.current = null;
+            setCanStopReply(false);
+            reveal.cancel();
+            resolveReveal();
+            streamAbort.abort();
+            stopped = stopStreamedReply(conversationId, clientMessageId, shown).catch(() => null);
+        };
 
         const reveal = createStreamReveal({
             wpm: streamWordsPerMinute,
@@ -858,6 +881,12 @@ const InputBox: React.FC<InputBoxProps> = ({
                 if (streamStartedAtRef.current === null) streamStartedAtRef.current = Date.now();
                 const isFirst = !bubbleCreated;
                 bubbleCreated = true;
+                shown = visible;
+                // Only once text shows, so a stopped reply always has something to keep.
+                if (isFirst && allowStop) {
+                    stopReplyRef.current = stopReply;
+                    setCanStopReply(true);
+                }
                 setMessages((prevMessages) => {
                     const lastMessage = prevMessages[prevMessages.length - 1];
                     if (isFirst || !lastMessage || lastMessage.role !== 'assistant') {
@@ -879,6 +908,8 @@ const InputBox: React.FC<InputBoxProps> = ({
                 saved = savedMessage;
             },
             (error) => {
+                // Reading was cut on purpose; the stop request settles the reply.
+                if (stopped) return;
                 // Drop the half-typed reply; the error bubble replaces it.
                 aborted = true;
                 reveal.cancel();
@@ -911,13 +942,24 @@ const InputBox: React.FC<InputBoxProps> = ({
                 setIsMessageLoading(false);
                 setErrorMessage(null);
             },
+            streamAbort.signal,
         );
 
         // Network done; let the typewriter drain.
-        if (!aborted) reveal.endInput();
+        if (!aborted && !stopped) reveal.endInput();
         await revealFinished;
         revealRef.current = null;
+        stopReplyRef.current = null;
+        setCanStopReply(false);
 
+        if (stopped) {
+            // Awaited so the next message waits until the server has saved the stopped reply.
+            const stored = await stopped;
+            // Unconfirmed: the bubble keeps the shown text, without an id (so no rating control).
+            if (stored) finalizeStreamedReply(stored);
+            else setIsMessageLoading(false);
+            return;
+        }
         if (aborted || !saved) return;
         finalizeStreamedReply(saved);
     };
@@ -1089,9 +1131,19 @@ const InputBox: React.FC<InputBoxProps> = ({
                         onKeyDown={handleKeyDown}
                         fontSize={fontSize === 'sm' ? '1rem' : '1.25rem'}
                     />
-                    <IconButton color="primary" onClick={handleSendMessage}>
-                        <SendIcon />
-                    </IconButton>
+                    {canStopReply ? (
+                        <IconButton
+                            color="primary"
+                            aria-label="Stop the reply"
+                            onClick={() => stopReplyRef.current?.()}
+                        >
+                            <StopCircleIcon />
+                        </IconButton>
+                    ) : (
+                        <IconButton color="primary" onClick={handleSendMessage}>
+                            <SendIcon />
+                        </IconButton>
+                    )}
                 </StyledInputBox>
             )}
         </Box>

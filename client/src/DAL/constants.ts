@@ -162,6 +162,7 @@ export const defaultExperiment = {
         enterAddsLineOnPhones: false,
         chatAppLook: false,
         webPageReading: false,
+        stopButton: false,
     },
 } as const;
 

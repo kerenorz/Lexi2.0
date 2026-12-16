@@ -427,6 +427,7 @@ const ChatPage: React.FC<ChatPageProps> = ({
                                     isSegmented={!!segment}
                                     onRoundEnd={refreshSegment}
                                     enterAddsLineOnTouch={!!experimentFeatures?.enterAddsLineOnPhones}
+                                    allowStop={!isGroup && !!experimentFeatures?.stopButton}
                                 />
                             )}
                         </Grid>

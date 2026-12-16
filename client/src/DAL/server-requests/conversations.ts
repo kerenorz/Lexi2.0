@@ -303,6 +303,8 @@ export const sendStreamMessage = async (
     onCloseStream: (message: MessageType) => void,
     onError: (error?: any) => void,
     onBufferedReply?: (messages: MessageType[], reveal?: string) => void | Promise<void>,
+    // Stop Button: aborting stops reading the reply. The caller ignores the error that follows.
+    signal?: AbortSignal,
 ): Promise<void> => {
     try {
         const res = await fetch(`${API_BASE_URL}/${ApiPaths.CONVERSATIONS_PATH}/message/stream`, {
@@ -311,6 +313,7 @@ export const sendStreamMessage = async (
             // Raw fetch skips the axios interceptor; without this, 401 where third-party cookies are blocked.
             headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ message, conversationId }),
+            signal,
         });
 
         if (!res.ok || !res.body) {
@@ -535,6 +538,21 @@ export const updateUserAnnotation = async (messageId: string, userAnnotation: nu
 };
 
 // Fire-and-forget: actual render time per message. Failures are never shown to the participant.
+// Stop Button: the participant stopped the reply to their message after seeing `shownContent`.
+// Resolves to the saved reply as now stored (only the part shown), or null if none was saved.
+export const stopStreamedReply = async (
+    conversationId: string,
+    clientMessageId: string,
+    shownContent: string,
+): Promise<MessageType | null> => {
+    const response = await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/message/stop`, {
+        conversationId,
+        clientMessageId,
+        shownContent,
+    });
+    return response.data?.message ?? null;
+};
+
 export const reportDisplayedAt = async (
     conversationId: string,
     displays: { messageId: string; displayedAt: number }[],

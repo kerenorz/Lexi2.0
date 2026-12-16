@@ -346,6 +346,8 @@ export interface ExperimentFeatures {
     chatAppLook?: boolean;
     // With webSearch: the model may also open a found page and read it (OpenRouter only, capped).
     webPageReading?: boolean;
+    // 1-1 streamed replies get a stop button; a stopped reply keeps only the part that was shown.
+    stopButton?: boolean;
 }
 
 export interface ConversationListItem {
