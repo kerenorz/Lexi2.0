@@ -590,8 +590,8 @@ class ConversationsController {
         res.status(200).send();
     });
 
-    // Stop Button: the participant stopped the reply being shown. Ends its provider call if it is
-    // still being written, then, once the round has saved it, keeps only the part they saw.
+    // Stop Button: the participant stopped the reply to their message. Ends its provider call if it
+    // is still being written, then, once the round has saved it, keeps only the part they saw.
     stopReply = requestHandler(async (req: Request, res: Response) => {
         const { conversationId, clientMessageId, shownContent } = req.body ?? {};
         if (typeof conversationId !== 'string' || !mongoose.isValidObjectId(conversationId)) {
@@ -610,7 +610,7 @@ class ConversationsController {
         }
 
         // Before the lock: the round holds it until the reply is saved.
-        requestReplyStop(conversationId);
+        requestReplyStop(conversationId, clientMessageId);
         const message = await withConversationLock(conversationId, () =>
             conversationsService.stopReply(conversationId, clientMessageId, shownContent),
         );

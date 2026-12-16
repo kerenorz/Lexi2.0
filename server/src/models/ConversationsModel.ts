@@ -42,6 +42,10 @@ export const conversationSchema = new Schema<IConversation>(
         // fullContent all the model had written by then. Never sent to the browser or a model.
         stoppedByUser: { type: Boolean, required: false },
         fullContent: { type: String, required: false },
+        // Stop Button, on the participant's message: they stopped the reply before any of it showed,
+        // so it has none. unshownReply keeps what the model had written by then, if anything.
+        replyStoppedBeforeText: { type: Boolean, required: false },
+        unshownReply: { type: String, required: false },
     },
     { versionKey: false },
 );

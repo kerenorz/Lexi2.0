@@ -40,6 +40,8 @@ export interface IConversation {
     // Stop Button: see ConversationsModel.
     stoppedByUser?: boolean;
     fullContent?: string;
+    replyStoppedBeforeText?: boolean;
+    unshownReply?: string;
 }
 
 export interface IExplainable {
