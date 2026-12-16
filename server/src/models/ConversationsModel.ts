@@ -38,6 +38,10 @@ export const conversationSchema = new Schema<IConversation>(
         // Client-sent id on user turns only (utils/clientMessageId); used to dedupe re-sends
         // and to re-sync.
         clientMessageId: { type: String, required: false },
+        // Stop Button: the participant stopped this reply. `content` is then the part they saw, and
+        // fullContent all the model had written by then. Never sent to the browser or a model.
+        stoppedByUser: { type: Boolean, required: false },
+        fullContent: { type: String, required: false },
     },
     { versionKey: false },
 );

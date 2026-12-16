@@ -26,6 +26,7 @@ export const conversationsRouter = () => {
     // GET kept for older client bundles still open in a tab.
     router.post('/message/stream', authenticate, conversationsController.streamMessage);
     router.get('/message/stream', authenticate, conversationsController.streamMessage);
+    router.post('/message/stop', authenticate, conversationsController.stopReply);
     router.post('/message/group-stream', authenticate, conversationsController.streamGroupMessage);
     router.post('/round/continue', authenticate, conversationsController.streamAutonomousGroupRound);
     router.post('/message/displayed', authenticate, conversationsController.reportDisplayedAt);

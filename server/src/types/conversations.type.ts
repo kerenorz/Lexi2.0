@@ -37,6 +37,9 @@ export interface IConversation {
     move?: string | null;
     // Client-generated id; user turns only, when well-formed.
     clientMessageId?: string;
+    // Stop Button: see ConversationsModel.
+    stoppedByUser?: boolean;
+    fullContent?: string;
 }
 
 export interface IExplainable {

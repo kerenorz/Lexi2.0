@@ -322,6 +322,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // 1-1 streamed replies get a stop button; a stopped reply keeps only the part that was shown.
+    stopButton?: boolean;
 }
 
 export interface NewUserInfoType {

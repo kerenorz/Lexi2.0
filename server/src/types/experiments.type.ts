@@ -111,6 +111,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Client reveal rate for streamed text (word = 5 chars). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // 1-1 streamed replies get a stop button; a stopped reply keeps only the part that was shown.
+    stopButton?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown
