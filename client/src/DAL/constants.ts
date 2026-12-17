@@ -164,6 +164,7 @@ export const defaultExperiment = {
         webPageReading: false,
         stopButton: false,
         quoteReply: false,
+        autoMemory: false,
     },
 } as const;
 

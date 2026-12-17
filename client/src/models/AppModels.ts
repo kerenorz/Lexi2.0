@@ -352,6 +352,8 @@ export interface ExperimentFeatures {
     stopButton?: boolean;
     // 1-1: selecting part of a reply offers a Quote button; the quote goes with the next message.
     quoteReply?: boolean;
+    // Facts participants tell about themselves (who they are, their life, interests) are remembered across their conversations.
+    autoMemory?: boolean;
 }
 
 export interface ConversationListItem {

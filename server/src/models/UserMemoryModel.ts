@@ -20,6 +20,10 @@ export interface IUserMemory {
     items: IUserMemoryItem[];
     // Instructions that were later dropped (the participant changed their mind), kept for the record.
     removedItems?: (IUserMemoryItem & { removedAt: Date; removedInConversationId?: string })[];
+    // Auto Memory: facts the participant told about themselves, e.g. "Is a mother of two", and the
+    // facts later dropped (changed, forgotten on request, or pushed out by newer ones).
+    facts?: IUserMemoryItem[];
+    removedFacts?: (IUserMemoryItem & { removedAt: Date; removedInConversationId?: string })[];
     updatedAt: Date;
 }
 
@@ -40,6 +44,9 @@ export const userMemorySchema = new Schema<IUserMemory>(
         experimentId: { type: String, required: true },
         items: { type: [itemSchema], default: [] },
         removedItems: { type: [itemSchema], default: undefined },
+        // No default: experiments without Auto Memory store no facts field.
+        facts: { type: [itemSchema], default: undefined },
+        removedFacts: { type: [itemSchema], default: undefined },
         updatedAt: { type: Date, default: Date.now },
     },
     { versionKey: false },
