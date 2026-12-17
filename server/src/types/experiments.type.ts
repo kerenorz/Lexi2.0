@@ -113,6 +113,8 @@ export interface ExperimentFeatures {
     streamWordsPerMinute?: number;
     // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
     userMemory?: boolean;
+    // Facts participants tell about themselves (who they are, their life, interests) are remembered across their conversations.
+    autoMemory?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

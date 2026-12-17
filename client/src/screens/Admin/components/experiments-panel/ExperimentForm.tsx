@@ -558,6 +558,23 @@ const ExperimentForm = ({
                     )}
                 />
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.autoMemory"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Auto Memory</span>
+                                    <FieldInfo text="Remembers what each participant tells about themselves, as familiar chat apps do: who they are (a parent, a student, their work), what is going on in their life, their interests, people they mention, practical details. Only what they said themselves, never guesses about their mood or personality. Sensitive details (health, diagnoses including autism, mental state, religion, politics, sexuality) only when they explicitly ask to remember them. Up to 30 facts; a fact that changes is replaced, and the participant can ask what is remembered or ask to forget something. Silent: nothing is shown in the chat. Uses the same small request as User Memory (one request when both are on). Saved per participant in user_memories, in facts and removedFacts, with the date and conversation of each. Works with or without User Memory. Single and A/B conversations." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

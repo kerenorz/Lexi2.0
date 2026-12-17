@@ -153,6 +153,7 @@ export const defaultExperiment = {
         streamMessage: false,
         streamWordsPerMinute: DEFAULT_STREAM_WPM,
         userMemory: false,
+        autoMemory: false,
     },
 } as const;
 
