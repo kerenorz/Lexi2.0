@@ -133,6 +133,8 @@ export interface ExperimentFeatures {
     webPageReading?: boolean;
     // 1-1 streamed replies get a stop button; a stopped reply keeps only the part that was shown.
     stopButton?: boolean;
+    // 1-1: selecting part of a reply offers a Quote button; the quote goes with the next message.
+    quoteReply?: boolean;
 }
 
 // An experiment references an agent that was deleted. Shown on the admin list and thrown

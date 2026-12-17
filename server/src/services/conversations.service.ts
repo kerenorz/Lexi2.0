@@ -84,6 +84,7 @@ import {
     STOP_WINDOW_MS,
     withReplyStop,
 } from '../utils/replyStop';
+import { cleanQuote, withQuoteForModel } from '../utils/quoteReply';
 import { CurrentStateModels } from '../models/CurrentStateModels';
 import fetch from "node-fetch";
 import Meyda from 'meyda';
@@ -364,7 +365,7 @@ class ConversationsService {
         streamRequested = false,
     ) => {
         // Kept off the turn, which goes to the provider as-is.
-        const { clientMessageId, ...turn } = message;
+        const { clientMessageId, quote: rawQuote, ...turn } = message;
         await this.assertNotAlreadySent(conversationId, clientMessageId);
 
         const [conversation, metadataConversation] = await Promise.all([
@@ -379,6 +380,10 @@ class ConversationsService {
             return this.groupMessage(turn, conversationId, callerUserId, callerRole, metadataConversation, clientMessageId);
         }
 
+        // Quote Reply: kept only where the researcher turned it on.
+        const quote =
+            rawQuote && (await this.isQuoteReplyOn(metadataConversation)) ? cleanQuote(rawQuote) : undefined;
+
         // withUserRound takes the user turn back out if the round fails before the reply is saved.
         return this.withUserRound(conversationId, (round) =>
             this.oneOnOneRound(
@@ -392,6 +397,7 @@ class ConversationsService {
                 streamResponse,
                 streamRequested,
                 clientMessageId,
+                quote,
             ),
         );
     };
@@ -410,6 +416,12 @@ class ConversationsService {
         if (!features?.imageUpload) {
             throw new AppError('Pictures are not enabled for this conversation.', 403, 'IMAGES_DISABLED');
         }
+    };
+
+    // Quote Reply: on where the researcher turned it on (1-1 only; group turns never carry a quote).
+    private isQuoteReplyOn = async (metadataConversation: any): Promise<boolean> => {
+        const features = await experimentsService.getExperimentFeatures(String(metadataConversation.experimentId));
+        return !!features?.quoteReply;
     };
 
     // Refuses a re-send of a stored message (client re-sync after a dropped stream). Checked first,
@@ -434,6 +446,8 @@ class ConversationsService {
         streamRequested = false,
         // Written on the user turn only, never sent to the provider.
         clientMessageId?: string,
+        // Quote Reply: stored on the user turn; the provider reads it above the text.
+        quote?: string,
     ) => {
         const snapshotAgent = JSON.parse(JSON.stringify(metadataConversation.agent));
         // Phases only swap prompts, so resolving before the pacing gates changes nothing else.
@@ -498,7 +512,9 @@ class ConversationsService {
 
         const og_text = { ...message };
         //console.log(og_text)
-        const messages: any[] = this.getConversationMessages(agent, conversation, message, val, ar, ccr, vai);
+        // Quote Reply: the model gets a copy with the quote; the user turn keeps the text as typed.
+        const modelTurn = quote ? withQuoteForModel({ ...message, quote }) : message;
+        const messages: any[] = this.getConversationMessages(agent, conversation, modelTurn, val, ar, ccr, vai);
         // User Memory: the participant's saved instructions go with the request; this message may add one.
         const chatRequest = await userMemoryService.applyTo(
             await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation),
@@ -512,7 +528,7 @@ class ConversationsService {
             previousReply: this.lastReplyText(conversation),
         });
         const userTurn = await this.createMessageDoc(
-            withClientMessageId(message, clientMessageId),
+            withClientMessageId(quote ? { ...message, quote } : message, clientMessageId),
             conversationId,
             conversation.length + 1,
             val, ar, 0, 0, 0,
@@ -2348,11 +2364,17 @@ class ConversationsService {
                 // For the client's re-sync. Not in the lean projection, which is sent to the model.
                 clientMessageId: 1,
                 // So a reload still shows the pictures the participant sent.
-                image: 1, images: 1 };
+                image: 1, images: 1,
+                // Quote Reply: shown above the participant's message.
+                quote: 1 };
 
-        const conversation = await ConversationsModel.find({ conversationId }, returnValues).sort({ messageNumber: 1 });
+        const conversation = await ConversationsModel.find(
+            { conversationId },
+            // Quote Reply: the lean read is the model's, which reads a quote above the text.
+            isLean ? { ...returnValues, quote: 1 } : returnValues,
+        ).sort({ messageNumber: 1 });
 
-        return conversation;
+        return isLean ? conversation.map(withQuoteForModel) : conversation;
     };
 
     getCurrentState = async (conversationId: string) => {
@@ -2714,6 +2736,7 @@ class ConversationsService {
             ...(message.clientMessageId != null && { clientMessageId: message.clientMessageId }),
             ...(message.image ? { image: message.image } : {}),
             ...(message.images?.length ? { images: message.images } : {}),
+            ...(message.quote ? { quote: message.quote } : {}),
             ...(extra && {
                 preTypingDelayMs: extra.preTypingDelayMs,
                 typingDurationMs: extra.typingDurationMs,

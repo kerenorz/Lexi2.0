@@ -30,6 +30,8 @@ export interface MessageType {
     image?: string;
     // Pictures the participant attached (up to 5), as data URLs. User messages only.
     images?: string[];
+    // Quote Reply, user messages only: the part of a reply the participant quoted.
+    quote?: string;
 }
 
 export interface AudioType {
@@ -348,6 +350,8 @@ export interface ExperimentFeatures {
     webPageReading?: boolean;
     // 1-1 streamed replies get a stop button; a stopped reply keeps only the part that was shown.
     stopButton?: boolean;
+    // 1-1: selecting part of a reply offers a Quote button; the quote goes with the next message.
+    quoteReply?: boolean;
 }
 
 export interface ConversationListItem {

@@ -730,6 +730,23 @@ const ExperimentForm = ({
                     )}
                 />
             </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
+                    name="experimentFeatures.quoteReply"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Quote Reply</span>
+                                    <FieldInfo text="Participants can quote part of a reply, as in familiar chat apps: selecting text inside an agent's reply shows a Quote button (below the selection on phones, where the phone's own menu opens above it). The quote appears above the message box, with an X to remove it, and is sent with the next message, shown as a grey bar above that message. The model reads it as a quote above the participant's text. Saved in the message's quote field, apart from what they typed. One-on-one conversations only." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
 
             <Typography
                 style={{

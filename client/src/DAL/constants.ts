@@ -163,6 +163,7 @@ export const defaultExperiment = {
         chatAppLook: false,
         webPageReading: false,
         stopButton: false,
+        quoteReply: false,
     },
 } as const;
 

@@ -7,6 +7,7 @@ import { withUserMessageLinks } from "./userMessageLinks";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 import { imagesOfMessage } from './input-box/imageAttachment';
+import QuotedText from './QuotedText';
 
 interface MessageProps {
     message: MessageType;
@@ -209,6 +210,7 @@ const Message: React.FC<MessageProps> = ({
                                     ))}
                                 </Box>
                             )}
+                            {isUser && message.quote && <QuotedText quote={message.quote} size={size} />}
                             {(!images.length || !!message.content) && (
                                 <Typography
                                     variant="body2"
@@ -217,6 +219,8 @@ const Message: React.FC<MessageProps> = ({
                                     // Per-message direction so Hebrew punctuation lands on the right.
                                     // `auto`, not `rtl`, since English studies use this too.
                                     dir="auto"
+                                    // Quote Reply: text selected inside a reply can be quoted.
+                                    {...(!isUser && { 'data-quotable': 'true' })}
                                     sx={{
                                         // Markdown lays out a reply's lines itself; the user's own text keeps its line breaks.
                                         whiteSpace: isUser ? "pre-line" : "normal",

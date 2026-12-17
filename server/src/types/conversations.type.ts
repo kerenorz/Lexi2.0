@@ -46,6 +46,8 @@ export interface IConversation {
     fullContent?: string;
     replyStoppedBeforeText?: boolean;
     unshownReply?: string;
+    // Quote Reply: see ConversationsModel.
+    quote?: string;
 }
 
 export interface IExplainable {
@@ -86,6 +88,8 @@ export interface Message {
     // See IConversation.image and .images. Sent to the model as image parts next to the text.
     image?: string;
     images?: string[];
+    // Quote Reply: see ConversationsModel.
+    quote?: string;
 }
 
 export interface Audio {

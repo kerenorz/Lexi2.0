@@ -7,6 +7,7 @@ import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternate
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import QuotedText from '../QuotedText';
 import {
     computeMessageDelayMs,
     getConversation,
@@ -80,6 +81,9 @@ interface InputBoxProps {
     enterAddsLineOnTouch?: boolean;
     // Stop Button: while a 1-1 streamed reply is typed out, the send button stops it.
     allowStop?: boolean;
+    // Quote Reply (1-1): the part of a reply to send with the next message, shown above the box.
+    quote?: string | null;
+    onClearQuote?: () => void;
 }
 
 const InputBox: React.FC<InputBoxProps> = ({
@@ -100,6 +104,8 @@ const InputBox: React.FC<InputBoxProps> = ({
     onRoundEnd,
     enterAddsLineOnTouch = false,
     allowStop = false,
+    quote = null,
+    onClearQuote,
 }) => {
     const { openSnackbar } = useSnackbar();
     const [message, setMessage] = useState('');
@@ -131,6 +137,12 @@ const InputBox: React.FC<InputBoxProps> = ({
     // Stop Button: stops the reply being typed out; set only while it can be stopped.
     const stopReplyRef = useRef<(() => void) | null>(null);
     const [canStopReply, setCanStopReply] = useState(false);
+    // Quote Reply: the box takes focus when a quote is picked; a Resend repeats the last quote.
+    const inputRef = useRef<HTMLTextAreaElement | null>(null);
+    const lastQuoteRef = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        if (quote) inputRef.current?.focus();
+    }, [quote]);
 
     // Agent-only rounds while the participant is idle: remaining budget and idle timer.
     const autonomousBudgetRef = useRef(0);
@@ -390,6 +402,10 @@ const InputBox: React.FC<InputBoxProps> = ({
             return;
         }
         const messageContent: string = message || errorMessage || '';
+        // Quote Reply: a Resend (no typed text) repeats the failed message's quote.
+        const messageQuote = (message ? quote : lastQuoteRef.current) || undefined;
+        lastQuoteRef.current = messageQuote;
+        const quoted = messageQuote ? { quote: messageQuote } : {};
         // One id per submit (a Resend gets a new one), so re-sync and refusal find this message.
         const clientMessageId = newClientMessageId();
         // Only on 1-1 sends; the group queue carries text alone.
@@ -398,12 +414,13 @@ const InputBox: React.FC<InputBoxProps> = ({
         // The ref, not the prop: the prop can lag behind bubbles revealed since the last render.
         const conversation: MessageType[] = [
             ...messagesRef.current,
-            { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
+            { content: messageContent, role: 'user', clientMessageId, ...(images && { images }), ...quoted },
         ];
         setMessages(conversation);
         setMessage('');
         setPendingImages([]);
         setShowImageLimit(false);
+        if (messageQuote) onClearQuote?.();
 
         // A submit cancels a pending agent-only round and refills the budget.
         if (isGroup) {
@@ -425,13 +442,13 @@ const InputBox: React.FC<InputBoxProps> = ({
                 isStreamInFlightRef.current = true;
                 streamStartedAtRef.current = null;
                 try {
-                    await runStreamedTurn(conversation, messageContent, clientMessageId, images);
+                    await runStreamedTurn(conversation, messageContent, clientMessageId, images, messageQuote);
                 } finally {
                     isStreamInFlightRef.current = false;
                 }
             } else {
                 const response = await sendMessage(
-                    { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
+                    { content: messageContent, role: 'user', clientMessageId, ...(images && { images }), ...quoted },
                     conversationId,
                 );
                 // Humanized replies carry a pacing envelope; a plain reply's delay already elapsed.
@@ -847,6 +864,7 @@ const InputBox: React.FC<InputBoxProps> = ({
         messageContent: string,
         clientMessageId: string,
         images?: string[],
+        quote?: string,
     ) => {
         let saved: MessageType | null = null;
         let aborted = false;
@@ -901,7 +919,7 @@ const InputBox: React.FC<InputBoxProps> = ({
         }
 
         await sendStreamMessage(
-            { content: messageContent, role: 'user', clientMessageId, ...(images && { images }) },
+            { content: messageContent, role: 'user', clientMessageId, ...(images && { images }), ...(quote ? { quote } : {}) },
             conversationId,
             (chunk) => reveal.push(chunk),
             (savedMessage) => {
@@ -1101,63 +1119,91 @@ const InputBox: React.FC<InputBoxProps> = ({
                     Resend Message
                 </Button>
             ) : (
-                <StyledInputBox>
-                    {allowImages && !isGroup && (
-                        <>
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                multiple
-                                style={{ display: 'none' }}
-                                onChange={handleImagePicked}
-                            />
-                            <Tooltip
-                                title={pendingImages.length >= MAX_MESSAGE_IMAGES ? IMAGE_LIMIT_TEXT : ''}
-                                enterTouchDelay={0}
-                            >
-                                {/* A span, so the tooltip still shows over a disabled button. */}
-                                <span style={{ alignSelf: 'center' }}>
-                                    <IconButton
-                                        aria-label="Attach pictures"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        disabled={isPreparingImage || pendingImages.length >= MAX_MESSAGE_IMAGES}
-                                    >
-                                        <AddPhotoAlternateOutlinedIcon />
-                                    </IconButton>
-                                </span>
-                            </Tooltip>
-                        </>
-                    )}
-                    <StyledInputBase
-                        fullWidth
-                        placeholder="Type a message…"
-                        multiline
-                        // `auto` so Hebrew input renders RTL and English stays LTR.
-                        inputProps={{ dir: 'auto', enterKeyHint: enterKeyHintFor(touchFirst) }}
-                        maxRows={5}
-                        value={message}
-                        onChange={(e) => {
-                            setMessage(e.target.value);
-                            deferAutonomousForTyping();
-                        }}
-                        onKeyDown={handleKeyDown}
-                        fontSize={fontSize === 'sm' ? '1rem' : '1.25rem'}
-                    />
-                    {canStopReply ? (
-                        <IconButton
-                            color="primary"
-                            aria-label="Stop the reply"
-                            onClick={() => stopReplyRef.current?.()}
+                <>
+                    {quote && (
+                        <Box
+                            sx={{
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: 1,
+                                marginBottom: 1,
+                                padding: '8px 4px 4px 12px',
+                                borderRadius: '12px',
+                                background: 'rgba(0, 0, 0, 0.04)',
+                            }}
                         >
-                            <StopCircleIcon />
-                        </IconButton>
-                    ) : (
-                        <IconButton color="primary" onClick={handleSendMessage}>
-                            <SendIcon />
-                        </IconButton>
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <QuotedText quote={quote} size={fontSize === 'sm' ? 'sm' : 'lg'} maxLines={2} />
+                            </Box>
+                            <IconButton
+                                size="small"
+                                aria-label="Remove the quote"
+                                onClick={() => onClearQuote?.()}
+                            >
+                                <CloseIcon fontSize="small" />
+                            </IconButton>
+                        </Box>
                     )}
-                </StyledInputBox>
+                    <StyledInputBox>
+                        {allowImages && !isGroup && (
+                            <>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    style={{ display: 'none' }}
+                                    onChange={handleImagePicked}
+                                />
+                                <Tooltip
+                                    title={pendingImages.length >= MAX_MESSAGE_IMAGES ? IMAGE_LIMIT_TEXT : ''}
+                                    enterTouchDelay={0}
+                                >
+                                    {/* A span, so the tooltip still shows over a disabled button. */}
+                                    <span style={{ alignSelf: 'center' }}>
+                                        <IconButton
+                                            aria-label="Attach pictures"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={isPreparingImage || pendingImages.length >= MAX_MESSAGE_IMAGES}
+                                        >
+                                            <AddPhotoAlternateOutlinedIcon />
+                                        </IconButton>
+                                    </span>
+                                </Tooltip>
+                            </>
+                        )}
+                        <StyledInputBase
+                            inputRef={inputRef}
+                            fullWidth
+                            placeholder="Type a message…"
+                            multiline
+                            // `auto` so Hebrew input renders RTL and English stays LTR.
+                            inputProps={{ dir: 'auto', enterKeyHint: enterKeyHintFor(touchFirst) }}
+                            maxRows={5}
+                            value={message}
+                            onChange={(e) => {
+                                setMessage(e.target.value);
+                                deferAutonomousForTyping();
+                            }}
+                            onKeyDown={handleKeyDown}
+                            fontSize={fontSize === 'sm' ? '1rem' : '1.25rem'}
+                        />
+                        {canStopReply ? (
+                            <IconButton
+                                color="primary"
+                                aria-label="Stop the reply"
+                                onClick={() => stopReplyRef.current?.()}
+                            >
+                                <StopCircleIcon />
+                            </IconButton>
+                        ) : (
+                            <IconButton color="primary" onClick={handleSendMessage}>
+                                <SendIcon />
+                            </IconButton>
+                        )}
+                    </StyledInputBox>
+                </>
             )}
         </Box>
     );

@@ -60,6 +60,9 @@ export const conversationSchema = new Schema<IConversation>(
         // so it has none. unshownReply keeps what the model had written by then, if anything.
         replyStoppedBeforeText: { type: Boolean, required: false },
         unshownReply: { type: String, required: false },
+        // Quote Reply, user turns only: the part of a reply the participant quoted. `content` stays
+        // what they typed; the model reads both (utils/quoteReply).
+        quote: { type: String, required: false },
     },
     { versionKey: false },
 );
