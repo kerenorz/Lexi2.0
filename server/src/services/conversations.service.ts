@@ -75,7 +75,13 @@ import {
 import { makeRng, mulberry32 } from '../utils/seededRandom';
 import { AppError } from '../utils/errors';
 import { CONVERSATION_LOCK_MAX_HOLD_MS } from '../utils/conversationLock';
-import { openStoppableReply, ReplyStoppedError, sharedStart, withReplyStop } from '../utils/replyStop';
+import {
+    openStoppableReply,
+    ReplyStoppedError,
+    sharedStart,
+    STOP_WINDOW_MS,
+    withReplyStop,
+} from '../utils/replyStop';
 import { CurrentStateModels } from '../models/CurrentStateModels';
 import fetch from "node-fetch";
 import Meyda from 'meyda';
@@ -2219,9 +2225,19 @@ class ConversationsService {
     ): Promise<Message | null> => {
         const userTurn = await ConversationsModel.findOne(
             { conversationId, role: 'user', clientMessageId },
-            { messageNumber: 1 },
+            { messageNumber: 1, createdAt: 1 },
         ).lean();
         if (!userTurn) return null;
+        // Only the reply being written can be stopped: the participant's latest message, sent
+        // moments ago. A late or forged stop must not rewrite a reply that was read in full.
+        const sentAt = new Date(userTurn.createdAt).getTime();
+        if (!(Date.now() - sentAt <= STOP_WINDOW_MS)) return null;
+        const laterTurn = await ConversationsModel.exists({
+            conversationId,
+            role: 'user',
+            messageNumber: { $gt: userTurn.messageNumber },
+        });
+        if (laterTurn) return null;
         const reply = await ConversationsModel.findOne({
             conversationId,
             role: 'assistant',

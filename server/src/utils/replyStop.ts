@@ -16,6 +16,10 @@ interface StopEntry {
 // A stop for a round that never starts is dropped after this.
 const UNCLAIMED_STOP_MS = 2 * 60 * 1000;
 
+// A stop is accepted only this long after the participant's message: far longer than any reply
+// takes to be written and shown, far shorter than coming back to an old conversation.
+export const STOP_WINDOW_MS = 15 * 60 * 1000;
+
 const entries = new Map<string, StopEntry>();
 
 const keyOf = (conversationId: string, clientMessageId: string): string =>
