@@ -20,6 +20,7 @@ import { ConversationForm } from '../../components/forms/conversation-form/Conve
 import { UserAnnotation } from '../../models/AppModels';
 import { MainContainer, MessageListContainer, SectionContainer, SectionInnerContainer } from './ChatPage.s';
 import MessageList from './components/MessageList';
+import QuoteSelectionButton from './components/QuoteSelectionButton';
 import InputBox from './components/input-box/InputBox';
 import InputBox_mic from './components/input-box/InputBox_mic';
 import { SidebarChat } from './components/side-bar-chat/SideBarChat';
@@ -76,6 +77,9 @@ const ChatPage: React.FC<ChatPageProps> = ({
     const [cameraAccess, setCameraAccess] = useState(false);
     const [audioAccess, setAudioAccess] = useState(false);
     const [isGroup, setIsGroup] = useState(false);
+    // Quote Reply: the part of a reply the participant chose to quote in their next message.
+    const [pendingQuote, setPendingQuote] = useState<string | null>(null);
+    useEffect(() => setPendingQuote(null), [conversationId]);
     const [speakerColors, setSpeakerColors] = useState<Record<string, string>>({});
     // Group: agent-only rounds while the participant is silent (0 = off).
     const [autonomousRounds, setAutonomousRounds] = useState(0);
@@ -305,6 +309,9 @@ const ChatPage: React.FC<ChatPageProps> = ({
                                 typingIndicatorDelayMs={isGroup ? 0 : 500}
                             />
                         </MessageListContainer>
+                        {!isGroup && experimentFeatures?.quoteReply && (
+                            <QuoteSelectionButton onQuote={setPendingQuote} />
+                        )}
                         {segment && isPreview && (
                             <SegmentPreviewPanel
                                 experimentId={experimentId}
@@ -348,6 +355,8 @@ const ChatPage: React.FC<ChatPageProps> = ({
                                     autonomousRounds={autonomousRounds}
                                     isSegmented={!!segment}
                                     onRoundEnd={refreshSegment}
+                                    quote={!isGroup && experimentFeatures?.quoteReply ? pendingQuote : null}
+                                    onClearQuote={() => setPendingQuote(null)}
                                 />
                             )}
                         </Grid>

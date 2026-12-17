@@ -4,6 +4,7 @@ import { MessageType } from "@root/models/AppModels";
 import UserAnnotation from "./UserAnnotation";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
+import QuotedText from './QuotedText';
 
 interface MessageProps {
     message: MessageType;
@@ -138,19 +139,24 @@ const Message: React.FC<MessageProps> = ({
                             <div ref={waveformRef} style={{ width: "150px" }} />
                         </Box>
                     ) : (
-                        <Typography
-                            variant="body2"
-                            // Per-message direction so Hebrew punctuation lands on the right.
-                            // `auto`, not `rtl`, since English studies use this too.
-                            dir="auto"
-                            sx={{
-                                whiteSpace: "pre-line",
-                                fontSize: size === "sm" ? "1rem" : "1.25rem",
-                                fontWeight: 500,
-                            }}
-                        >
-                            {getFormattedMessage(message.content)}
-                        </Typography>
+                        <>
+                            {isUser && message.quote && <QuotedText quote={message.quote} size={size} />}
+                            <Typography
+                                variant="body2"
+                                // Per-message direction so Hebrew punctuation lands on the right.
+                                // `auto`, not `rtl`, since English studies use this too.
+                                dir="auto"
+                                // Quote Reply: text selected inside a reply can be quoted.
+                                {...(!isUser && { 'data-quotable': 'true' })}
+                                sx={{
+                                    whiteSpace: "pre-line",
+                                    fontSize: size === "sm" ? "1rem" : "1.25rem",
+                                    fontWeight: 500,
+                                }}
+                            >
+                                {getFormattedMessage(message.content)}
+                            </Typography>
+                        </>
                     )}
                 </Box>
                 {!isUser && experimentHasUserAnnotation && message._id && (

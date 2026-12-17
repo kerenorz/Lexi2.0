@@ -26,6 +26,8 @@ export interface MessageType {
     // Client-generated id for user messages, persisted by the server. Used to re-sync and
     // withdraw messages. See clientMessageId.ts.
     clientMessageId?: string;
+    // Quote Reply, user messages only: the part of a reply the participant quoted.
+    quote?: string;
 }
 
 export interface AudioType {
@@ -322,6 +324,8 @@ export interface ExperimentFeatures {
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;
+    // 1-1: selecting part of a reply offers a Quote button; the quote goes with the next message.
+    quoteReply?: boolean;
 }
 
 export interface NewUserInfoType {

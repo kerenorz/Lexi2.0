@@ -38,6 +38,9 @@ export const conversationSchema = new Schema<IConversation>(
         // Client-sent id on user turns only (utils/clientMessageId); used to dedupe re-sends
         // and to re-sync.
         clientMessageId: { type: String, required: false },
+        // Quote Reply, user turns only: the part of a reply the participant quoted. `content` stays
+        // what they typed; the model reads both (utils/quoteReply).
+        quote: { type: String, required: false },
     },
     { versionKey: false },
 );

@@ -37,6 +37,8 @@ export interface IConversation {
     move?: string | null;
     // Client-generated id; user turns only, when well-formed.
     clientMessageId?: string;
+    // Quote Reply: see ConversationsModel.
+    quote?: string;
 }
 
 export interface IExplainable {
@@ -74,6 +76,8 @@ export interface Message {
     phaseLabel?: string | null;
     // See IConversation.clientMessageId. Never sent to a model.
     clientMessageId?: string;
+    // Quote Reply: see ConversationsModel.
+    quote?: string;
 }
 
 export interface Audio {

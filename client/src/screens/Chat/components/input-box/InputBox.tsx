@@ -2,6 +2,8 @@ import { SnackbarStatus, useSnackbar } from '@contexts/SnackbarProvider';
 import { MessageType } from '@models/AppModels';
 import { speakerMessageColors } from '@root/Theme';
 import SendIcon from '@mui/icons-material/Send';
+import CloseIcon from '@mui/icons-material/Close';
+import QuotedText from '../QuotedText';
 import { Box, Button, IconButton } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -68,6 +70,9 @@ interface InputBoxProps {
     isSegmented?: boolean;
     // Re-reads the block's state. Awaited at round end before anything else is started.
     onRoundEnd?: () => Promise<{ isOpen: boolean } | null>;
+    // Quote Reply (1-1): the part of a reply to send with the next message, shown above the box.
+    quote?: string | null;
+    onClearQuote?: () => void;
 }
 
 const InputBox: React.FC<InputBoxProps> = ({
@@ -85,6 +90,8 @@ const InputBox: React.FC<InputBoxProps> = ({
     autonomousRounds = 0,
     isSegmented = false,
     onRoundEnd,
+    quote = null,
+    onClearQuote,
 }) => {
     const { openSnackbar } = useSnackbar();
     const [message, setMessage] = useState('');
@@ -104,6 +111,12 @@ const InputBox: React.FC<InputBoxProps> = ({
     const streamStartedAtRef = useRef<number | null>(null);
     // Held so unmount can finish the reveal instead of freezing a half-typed bubble.
     const revealRef = useRef<StreamReveal | null>(null);
+    // Quote Reply: the box takes focus when a quote is picked; a Resend repeats the last quote.
+    const inputRef = useRef<HTMLTextAreaElement | null>(null);
+    const lastQuoteRef = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        if (quote) inputRef.current?.focus();
+    }, [quote]);
 
     // Agent-only rounds while the participant is idle: remaining budget and idle timer.
     const autonomousBudgetRef = useRef(0);
@@ -315,15 +328,20 @@ const InputBox: React.FC<InputBoxProps> = ({
             return;
         }
         const messageContent: string = message || errorMessage;
+        // Quote Reply: a Resend (no typed text) repeats the failed message's quote.
+        const messageQuote = (message ? quote : lastQuoteRef.current) || undefined;
+        lastQuoteRef.current = messageQuote;
+        const quoted = messageQuote ? { quote: messageQuote } : {};
         // One id per submit (a Resend gets a new one), so re-sync and refusal find this message.
         const clientMessageId = newClientMessageId();
         // The ref, not the prop: the prop can lag behind bubbles revealed since the last render.
         const conversation: MessageType[] = [
             ...messagesRef.current,
-            { content: messageContent, role: 'user', clientMessageId },
+            { content: messageContent, role: 'user', clientMessageId, ...quoted },
         ];
         setMessages(conversation);
         setMessage('');
+        if (messageQuote) onClearQuote?.();
 
         // A submit cancels a pending agent-only round and refills the budget.
         if (isGroup) {
@@ -345,12 +363,15 @@ const InputBox: React.FC<InputBoxProps> = ({
                 isStreamInFlightRef.current = true;
                 streamStartedAtRef.current = null;
                 try {
-                    await runStreamedTurn(conversation, messageContent, clientMessageId);
+                    await runStreamedTurn(conversation, messageContent, clientMessageId, messageQuote);
                 } finally {
                     isStreamInFlightRef.current = false;
                 }
             } else {
-                const response = await sendMessage({ content: messageContent, role: 'user', clientMessageId }, conversationId);
+                const response = await sendMessage(
+                    { content: messageContent, role: 'user', clientMessageId, ...quoted },
+                    conversationId,
+                );
                 // Humanized replies carry a pacing envelope; a plain reply's delay already elapsed.
                 const enveloped = response.some(
                     (m) => m.typingDurationMs != null || m.segmentCount != null || m.preTypingDelayMs != null,
@@ -759,7 +780,12 @@ const InputBox: React.FC<InputBoxProps> = ({
 
     // One streamed 1-1 turn. Resolves when fully typed out, not when the network closes
     // (a reply can arrive in 2s and take 45s to type).
-    const runStreamedTurn = async (conversation: MessageType[], messageContent: string, clientMessageId: string) => {
+    const runStreamedTurn = async (
+        conversation: MessageType[],
+        messageContent: string,
+        clientMessageId: string,
+        quote?: string,
+    ) => {
         let saved: MessageType | null = null;
         let aborted = false;
         // Outside the updater because React may call updaters twice.
@@ -792,7 +818,7 @@ const InputBox: React.FC<InputBoxProps> = ({
         revealRef.current = reveal;
 
         await sendStreamMessage(
-            { content: messageContent, role: 'user', clientMessageId },
+            { content: messageContent, role: 'user', clientMessageId, ...(quote ? { quote } : {}) },
             conversationId,
             (chunk) => reveal.push(chunk),
             (savedMessage) => {
@@ -906,26 +932,54 @@ const InputBox: React.FC<InputBoxProps> = ({
                     Resend Message
                 </Button>
             ) : (
-                <StyledInputBox>
-                    <StyledInputBase
-                        fullWidth
-                        placeholder="Type a message…"
-                        multiline
-                        // `auto` so Hebrew input renders RTL and English stays LTR.
-                        inputProps={{ dir: 'auto' }}
-                        maxRows={5}
-                        value={message}
-                        onChange={(e) => {
-                            setMessage(e.target.value);
-                            deferAutonomousForTyping();
-                        }}
-                        onKeyDown={handleKeyDown}
-                        fontSize={fontSize === 'sm' ? '1rem' : '1.25rem'}
-                    />
-                    <IconButton color="primary" onClick={handleSendMessage}>
-                        <SendIcon />
-                    </IconButton>
-                </StyledInputBox>
+                <>
+                    {quote && (
+                        <Box
+                            sx={{
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: 1,
+                                marginBottom: 1,
+                                padding: '8px 4px 4px 12px',
+                                borderRadius: '12px',
+                                background: 'rgba(0, 0, 0, 0.04)',
+                            }}
+                        >
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                                <QuotedText quote={quote} size={fontSize === 'sm' ? 'sm' : 'lg'} maxLines={2} />
+                            </Box>
+                            <IconButton
+                                size="small"
+                                aria-label="Remove the quote"
+                                onClick={() => onClearQuote?.()}
+                            >
+                                <CloseIcon fontSize="small" />
+                            </IconButton>
+                        </Box>
+                    )}
+                    <StyledInputBox>
+                        <StyledInputBase
+                            inputRef={inputRef}
+                            fullWidth
+                            placeholder="Type a message…"
+                            multiline
+                            // `auto` so Hebrew input renders RTL and English stays LTR.
+                            inputProps={{ dir: 'auto' }}
+                            maxRows={5}
+                            value={message}
+                            onChange={(e) => {
+                                setMessage(e.target.value);
+                                deferAutonomousForTyping();
+                            }}
+                            onKeyDown={handleKeyDown}
+                            fontSize={fontSize === 'sm' ? '1rem' : '1.25rem'}
+                        />
+                        <IconButton color="primary" onClick={handleSendMessage}>
+                            <SendIcon />
+                        </IconButton>
+                    </StyledInputBox>
+                </>
             )}
         </Box>
     );
