@@ -507,7 +507,7 @@ const ExperimentForm = ({
                             label={
                                 <>
                                     <span>Today's Date</span>
-                                    <FieldInfo text="Tells the model the current date and time in Israel on every turn, so it can answer questions like 'when does Shabbat start' or 'what day is it'. Added to the instructions only; participants never see it, and the model mentions it only when relevant. Single and A/B conversations." />
+                                    <FieldInfo text="Tells the model the current date and time where the participant is, on every turn, so it can answer questions like 'what day is it' or 'what is open now'. The time zone comes from the participant's browser and is not saved. Added to the instructions only; participants never see it, and the model mentions it only when relevant. Single and A/B conversations." />
                                 </>
                             }
                         />

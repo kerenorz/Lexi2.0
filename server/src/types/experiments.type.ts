@@ -113,7 +113,7 @@ export interface ExperimentFeatures {
     streamWordsPerMinute?: number;
     // Lets participants attach a picture to a message (single-agent conversations only).
     imageUpload?: boolean;
-    // Adds the current date and time (Israel) to each 1-1 turn's instructions; never shown in the chat.
+    // Adds the participant's current date and time to each 1-1 turn's instructions; never shown in the chat.
     todaysDate?: boolean;
     // Lets the model search the web when a question needs it (OpenRouter and Gemini models, 1-1 only).
     webSearch?: boolean;

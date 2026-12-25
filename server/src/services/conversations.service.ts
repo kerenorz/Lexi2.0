@@ -365,7 +365,7 @@ class ConversationsService {
         streamRequested = false,
     ) => {
         // Kept off the turn, which goes to the provider as-is.
-        const { clientMessageId, quote: rawQuote, ...turn } = message;
+        const { clientMessageId, timeZone, quote: rawQuote, ...turn } = message;
         await this.assertNotAlreadySent(conversationId, clientMessageId);
 
         const [conversation, metadataConversation] = await Promise.all([
@@ -398,6 +398,7 @@ class ConversationsService {
                 streamRequested,
                 clientMessageId,
                 quote,
+                timeZone,
             ),
         );
     };
@@ -448,6 +449,8 @@ class ConversationsService {
         clientMessageId?: string,
         // Quote Reply: stored on the user turn; the provider reads it above the text.
         quote?: string,
+        // Today's Date only; never stored.
+        timeZone?: string,
     ) => {
         const snapshotAgent = JSON.parse(JSON.stringify(metadataConversation.agent));
         // Phases only swap prompts, so resolving before the pacing gates changes nothing else.
@@ -517,7 +520,7 @@ class ConversationsService {
         const messages: any[] = this.getConversationMessages(agent, conversation, modelTurn, val, ar, ccr, vai);
         // User Memory: the participant's saved instructions go with the request; this message may add one.
         const chatRequest = await userMemoryService.applyTo(
-            await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation),
+            await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation, timeZone),
             metadataConversation,
         );
         userMemoryService.considerTurn({
@@ -1208,7 +1211,7 @@ class ConversationsService {
 
     audio = async (message, conversationId: string, callerUserId: string, callerRole: string, streamResponse?) => {
         // Duplicate check before transcription, which is a billed Whisper call.
-        const { clientMessageId, ...turn } = message;
+        const { clientMessageId, timeZone, ...turn } = message;
         await this.assertNotAlreadySent(conversationId, clientMessageId);
 
         const [conversation, metadataConversation] = await Promise.all([
@@ -1229,6 +1232,7 @@ class ConversationsService {
                 metadataConversation,
                 streamResponse,
                 clientMessageId,
+                timeZone,
             ),
         );
     };
@@ -1245,6 +1249,8 @@ class ConversationsService {
         streamResponse?,
         // Written on the user turn only.
         clientMessageId?: string,
+        // Today's Date only; never stored.
+        timeZone?: string,
     ) => {
         const snapshotAgent = JSON.parse(JSON.stringify(metadataConversation.agent));
         // Phases, as in oneOnOneRound. +1: the user turn isn't persisted yet.
@@ -1317,7 +1323,7 @@ class ConversationsService {
         const messages: any[] = this.getConversationMessages(agent, conversation, message, val, ar, ccr, vai);
         // User Memory, as for typed messages (the transcript is the message).
         const chatRequest = await userMemoryService.applyTo(
-            await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation),
+            await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation, timeZone),
             metadataConversation,
         );
         userMemoryService.considerTurn({
@@ -2796,9 +2802,13 @@ class ConversationsService {
     };
 
     // Today's date and web search, when the experiment switched them on (Experiment Features).
-    private withTurnContext = async <R extends { messages: any[] }>(chatRequest: R, metadataConversation: any) => {
+    private withTurnContext = async <R extends { messages: any[] }>(
+        chatRequest: R,
+        metadataConversation: any,
+        timeZone?: string,
+    ) => {
         const features = await experimentsService.getExperimentFeatures(String(metadataConversation.experimentId));
-        return applyTurnContext(chatRequest, features);
+        return applyTurnContext(chatRequest, features, timeZone);
     };
 
     // The assistant's most recent text reply in a transcript (context for User Memory).

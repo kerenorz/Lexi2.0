@@ -17,6 +17,7 @@ import { withConversationLock } from '../utils/conversationLock';
 import { requestReplyStop } from '../utils/replyStop';
 import { clientMessageIdOf } from '../utils/clientMessageId';
 import { messageImagesOf } from '../utils/messageImage';
+import { timeZoneOf } from '../utils/timeZone';
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -86,14 +87,17 @@ function toParticipantMessage<C extends string | Buffer>(sent: {
     clientMessageId?: unknown;
     images?: unknown;
     image?: unknown;
-}): { role: 'user'; content: C; clientMessageId?: string; images?: string[] } {
+    timeZone?: unknown;
+}): { role: 'user'; content: C; clientMessageId?: string; images?: string[]; timeZone?: string } {
     const clientMessageId = clientMessageIdOf(sent.clientMessageId);
     const images = messageImagesOf(sent.images, sent.image);
+    const timeZone = timeZoneOf(sent.timeZone);
     return {
         role: 'user',
         content: sent.content,
         ...(clientMessageId !== undefined && { clientMessageId }),
         ...(images !== undefined && { images }),
+        ...(timeZone !== undefined && { timeZone }),
     };
 }
 

@@ -4,6 +4,7 @@ import axiosInstance, { API_BASE_URL } from './AxiosInstance';
 import { setEmbeddedToken, withAuthHeaders } from './embeddedSession';
 import { createSseFrameParser } from './sseFrameParser';
 import { streamRefusal } from '../streamRefusal';
+import { browserTimeZone } from '../browserTimeZone';
 import { useConversationId } from '@hooks/useConversationId';
 
 function normalRandom(mean: number, stdDev: number): number {
@@ -45,7 +46,8 @@ function getResponseDelay(n_char: number, n_char_prev: number): number {
 export const sendMessage = async (message: MessageType, conversationId: string): Promise<MessageType[]> => {
     try {
         const response = await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/message`, {
-            message,
+            // For Today's Date; used for this turn and never stored.
+            message: { ...message, timeZone: browserTimeZone() },
             conversationId,
         });
         // HD replies are an array of paced segments the caller reveals with server timing, so
@@ -260,6 +262,8 @@ export const sendAudio = async (message: AudioType, conversationId: string): Pro
     formData.append("conversationId", conversationId); // Include conversation ID
     // The server keeps it only when well-formed.
     if (message.clientMessageId) formData.append("clientMessageId", message.clientMessageId);
+    const timeZone = browserTimeZone();
+    if (timeZone) formData.append("timeZone", timeZone);
 
     try {
         const response = await axiosInstance.post(
@@ -312,7 +316,7 @@ export const sendStreamMessage = async (
             credentials: 'include',
             // Raw fetch skips the axios interceptor; without this, 401 where third-party cookies are blocked.
             headers: withAuthHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ message, conversationId }),
+            body: JSON.stringify({ message: { ...message, timeZone: browserTimeZone() }, conversationId }),
             signal,
         });
 
