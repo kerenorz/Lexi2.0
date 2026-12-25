@@ -529,16 +529,19 @@ export const finishConversation = async (
     }
 };
 
-export const updateUserAnnotation = async (messageId: string, userAnnotation: number): Promise<void> => {
-    try {
-        await axiosInstance.put(`/${ApiPaths.CONVERSATIONS_PATH}/annotation`, {
-            messageId,
-            userAnnotation,
-        });
-        return;
-    } catch (error) {
-        throw error;
-    }
+// Resolves to the id of the follow-up question to show (Ask Why After Like or Dislike), or null.
+export const updateUserAnnotation = async (messageId: string, userAnnotation: number): Promise<string | null> => {
+    const response = await axiosInstance.put(`/${ApiPaths.CONVERSATIONS_PATH}/annotation`, {
+        messageId,
+        userAnnotation,
+        // For "once a day" by the participant's own day; not stored.
+        timeZone: browserTimeZone(),
+    });
+    return response.data?.feedbackId ?? null;
+};
+
+export const sendReplyFeedback = async (messageId: string, feedbackId: string, text: string): Promise<void> => {
+    await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/annotation/feedback`, { messageId, feedbackId, text });
 };
 
 // Fire-and-forget: actual render time per message. Failures are never shown to the participant.

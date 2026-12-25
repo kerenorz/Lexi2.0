@@ -9,7 +9,7 @@ interface MessageListProps {
     messages: MessageType[];
     isMessageLoading: boolean;
     size: 'sm' | 'lg';
-    handleUpdateUserAnnotation: (messageId, userAnnotation) => void;
+    handleUpdateUserAnnotation: (messageId, userAnnotation) => Promise<string | null>;
     experimentHasUserAnnotation: boolean;
     speakerColors?: Record<string, string>;
     // One indicator per agent typing. Empty = default dots.

@@ -108,6 +108,8 @@ export interface ExperimentForms {
 
 export interface ExperimentFeatures {
     userAnnotation: boolean;
+    // With userAnnotation: a thumbs up or down opens a question asking what worked or didn't.
+    askWhy?: boolean;
     streamMessage: boolean;
     // Client reveal rate for streamed text (word = 5 chars). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;

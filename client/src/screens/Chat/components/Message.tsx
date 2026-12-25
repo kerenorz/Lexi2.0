@@ -14,7 +14,7 @@ interface MessageProps {
     role: string;
     size?: 'sm' | 'lg';
     experimentHasUserAnnotation: boolean;
-    handleUpdateUserAnnotation: (messageId, userAnnotation) => void;
+    handleUpdateUserAnnotation: (messageId, userAnnotation) => Promise<string | null>;
     speakerColor?: string;
     // Experiment option "Chat App Look": the participant's messages in a light grey bubble and the
     // assistant's replies as plain text across the page, as in familiar chat apps (one-on-one only).

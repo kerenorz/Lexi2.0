@@ -147,6 +147,12 @@ const messagesSheetCol = [
     // Stop Button, on the participant's message: its reply was stopped before any of it showed.
     { header: 'Reply Stopped Before Text', key: 'replyStoppedBeforeText' },
     { header: 'Unshown Reply', key: 'unshownReply' },
+    // Ask Why After Like or Dislike: the explanations, and how many questions went unanswered.
+    { header: 'Why Liked', key: 'whyLiked' },
+    { header: 'Why Disliked', key: 'whyDisliked' },
+    { header: 'Why Questions Shown', key: 'whyShown' },
+    { header: 'Why Questions Ignored', key: 'whyIgnored' },
+    { header: 'Why Answered At', key: 'whyAnsweredAt', style: { numFmt: 'yyyy-mm-dd hh:mm:ss' } },
 ];
 
 // User Memory and Auto Memory: one row per saved item, removed ones included.
@@ -177,6 +183,23 @@ export const memoryRows = (memory: any): any[] => {
         ...rows(memory?.facts, 'Fact'),
         ...rows(memory?.removedFacts, 'Fact'),
     ].sort((a, b) => new Date(a.savedAt).getTime() - new Date(b.savedAt).getTime());
+};
+
+const feedbackFields = (feedback: any[] | undefined) => {
+    if (!feedback?.length) return {};
+    const answered = feedback.filter((f) => f.text);
+    const textFor = (annotation: number) =>
+        answered
+            .filter((f) => f.annotation === annotation)
+            .map((f) => f.text)
+            .join('\n') || undefined;
+    return {
+        whyLiked: textFor(1),
+        whyDisliked: textFor(-1),
+        whyShown: feedback.length,
+        whyIgnored: feedback.length - answered.length,
+        whyAnsweredAt: answered.length ? answered[answered.length - 1].answeredAt : undefined,
+    };
 };
 
 const pictureCount = (message: any): number | undefined => message.images?.length || (message.image ? 1 : undefined);
@@ -1020,6 +1043,7 @@ class DataAggregationService {
                             fullContent: message.fullContent ?? undefined,
                             replyStoppedBeforeText: message.replyStoppedBeforeText ? 'Yes' : undefined,
                             unshownReply: message.unshownReply ?? undefined,
+                            ...feedbackFields(message.feedback),
                         });
                     });
                     console.log(agent.condition.cameraCaptureRate)

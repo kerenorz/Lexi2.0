@@ -157,6 +157,7 @@ const ExperimentForm = ({
     }, [streamDisabled]);
 
     const streamMessageOn = watch('experimentFeatures.streamMessage');
+    const userAnnotationOn = watch('experimentFeatures.userAnnotation');
     const streamWpm = watch('experimentFeatures.streamWordsPerMinute');
 
     // Slow speeds lock the participant's input for minutes, so show the estimate.
@@ -479,6 +480,25 @@ const ExperimentForm = ({
                         />
                     )}
                 />
+                {userAnnotationOn && (
+                    <Box style={{ marginLeft: '32px' }}>
+                        <Controller
+                            name="experimentFeatures.askWhy"
+                            control={control}
+                            render={({ field }) => (
+                                <FormControlLabel
+                                    control={<Checkbox {...field} checked={!!field.value} />}
+                                    label={
+                                        <>
+                                            <span>Ask Why After Like or Dislike</span>
+                                            <FieldInfo text="Opens one short question with a text box under the marked reply. Thumbs down: 'What didn't work for you in this reply?', every time. Thumbs up: 'What worked for you in this reply?', at most once a day per participant. Participants can close or ignore it and keep chatting. Answers, and how many questions were ignored, are saved with the reply and appear in the export. The model never sees them." />
+                                        </>
+                                    }
+                                />
+                            )}
+                        />
+                    </Box>
+                )}
             </Box>
             <Box style={{ width: '100%' }}>
                 <Controller

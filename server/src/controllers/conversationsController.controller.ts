@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { conversationsService } from '../services/conversations.service';
 import { conversationHistoryService } from '../services/conversationHistory.service';
 import { conversationStartService } from '../services/conversationStart.service';
+import { replyFeedbackService } from '../services/replyFeedback.service';
 import { requestHandler } from '../utils/requestHandler';
 import { AppError, httpStatusOf } from '../utils/errors';
 import * as path from 'path';
@@ -622,21 +623,46 @@ class ConversationsController {
     });
 
     updateUserAnnotation = requestHandler(async (req: Request, res: Response) => {
-        const { messageId, userAnnotation } = req.body;
+        const { messageId, userAnnotation, timeZone } = req.body;
+        const conversationId = await this.ownConversationOfMessage(messageId, req);
+        await conversationsService.updateUserAnnotation(messageId, conversationId, userAnnotation);
+
+        // Ask Why After Like or Dislike. The mark is saved by now, so a failure here only skips the question.
+        const feedbackId = await replyFeedbackService
+            .askAfter({
+                messageId,
+                conversationId,
+                annotation: userAnnotation,
+                callerUserId: req.user._id,
+                timeZone: timeZoneOf(timeZone),
+            })
+            .catch((error) => {
+                console.error('askAfter failed:', error);
+                return null;
+            });
+        res.status(200).send({ feedbackId });
+    });
+
+    answerFeedback = requestHandler(async (req: Request, res: Response) => {
+        const { messageId, feedbackId, text } = req.body ?? {};
+        const conversationId = await this.ownConversationOfMessage(messageId, req);
+        await replyFeedbackService.answer(messageId, conversationId, feedbackId, text);
+        res.status(200).send();
+    });
+
+    // The conversation of a message, from the message (not the body), once the caller may access it.
+    private ownConversationOfMessage = async (messageId: unknown, req: Request): Promise<string> => {
         // Plain id string only: an operator like `{$gte: ""}` would match someone else's message.
         if (typeof messageId !== 'string' || !mongoose.isValidObjectId(messageId)) {
             throw new AppError('Invalid messageId.', 400, 'INVALID_MESSAGE_FORMAT');
         }
-        // Resolve the conversation from the message (not the body) and check ownership.
         const conversationId = await conversationsService.getMessageConversationId(messageId);
         if (!conversationId) {
             throw new AppError('Message not found.', 404, 'MESSAGE_NOT_FOUND');
         }
         await verifyConversationOwnership(conversationId, req.user._id, req.user.role);
-        await conversationsService.updateUserAnnotation(messageId, conversationId, userAnnotation);
-
-        res.status(200).send();
-    });
+        return conversationId;
+    };
 
     reportDisplayedAt = requestHandler(async (req: Request, res: Response) => {
         const { conversationId, displays } = req.body;

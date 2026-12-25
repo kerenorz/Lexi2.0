@@ -4,41 +4,69 @@ import ThumbUpIcon from '@mui/icons-material/ThumbUp';
 import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
 import { Box } from '@mui/material';
 import { MessageType } from '@root/models/AppModels';
+import { useRef, useState } from 'react';
+import ReplyFeedbackBox from './ReplyFeedbackBox';
 
 interface MessageProps {
     message: MessageType;
-    handleUpdateUserAnnotation: (messageId, userAnnotation) => void;
+    handleUpdateUserAnnotation: (messageId, userAnnotation) => Promise<string | null>;
 }
 
-const UserAnnotation: React.FC<MessageProps> = ({ message, handleUpdateUserAnnotation }) => (
-    <Box display={'flex'} gap={1}>
-        {message.userAnnotation === 1 ? (
-            <ThumbUpIcon
-                color="secondary"
-                style={{ cursor: 'pointer', fontSize: '1.1rem' }}
-                onClick={async () => handleUpdateUserAnnotation(message._id, 0)}
-            />
-        ) : (
-            <ThumbUpOutlinedIcon
-                color="secondary"
-                style={{ cursor: 'pointer', fontSize: '1.1rem' }}
-                onClick={async () => handleUpdateUserAnnotation(message._id, 1)}
-            />
-        )}
-        {message.userAnnotation === -1 ? (
-            <ThumbDownIcon
-                color="secondary"
-                style={{ cursor: 'pointer', fontSize: '1.1rem' }}
-                onClick={async () => handleUpdateUserAnnotation(message._id, 0)}
-            />
-        ) : (
-            <ThumbDownOutlinedIcon
-                color="secondary"
-                style={{ cursor: 'pointer', fontSize: '1.1rem' }}
-                onClick={async () => handleUpdateUserAnnotation(message._id, -1)}
-            />
-        )}
-    </Box>
-);
+const UserAnnotation: React.FC<MessageProps> = ({ message, handleUpdateUserAnnotation }) => {
+    // The open follow-up question, if any (Ask Why After Like or Dislike).
+    const [question, setQuestion] = useState<{ feedbackId: string; annotation: 1 | -1 } | null>(null);
+    const lastMark = useRef(0);
+
+    const mark = async (annotation: 1 | 0 | -1) => {
+        setQuestion(null);
+        const current = ++lastMark.current;
+        const feedbackId = await handleUpdateUserAnnotation(message._id, annotation);
+        // A quicker second click wins.
+        if (feedbackId && annotation !== 0 && current === lastMark.current)
+            setQuestion({ feedbackId, annotation });
+    };
+
+    return (
+        <Box>
+            <Box display={'flex'} gap={1}>
+                {message.userAnnotation === 1 ? (
+                    <ThumbUpIcon
+                        color="secondary"
+                        style={{ cursor: 'pointer', fontSize: '1.1rem' }}
+                        onClick={() => mark(0)}
+                    />
+                ) : (
+                    <ThumbUpOutlinedIcon
+                        color="secondary"
+                        style={{ cursor: 'pointer', fontSize: '1.1rem' }}
+                        onClick={() => mark(1)}
+                    />
+                )}
+                {message.userAnnotation === -1 ? (
+                    <ThumbDownIcon
+                        color="secondary"
+                        style={{ cursor: 'pointer', fontSize: '1.1rem' }}
+                        onClick={() => mark(0)}
+                    />
+                ) : (
+                    <ThumbDownOutlinedIcon
+                        color="secondary"
+                        style={{ cursor: 'pointer', fontSize: '1.1rem' }}
+                        onClick={() => mark(-1)}
+                    />
+                )}
+            </Box>
+            {question && (
+                <ReplyFeedbackBox
+                    key={question.feedbackId}
+                    messageId={message._id}
+                    feedbackId={question.feedbackId}
+                    annotation={question.annotation}
+                    onClose={() => setQuestion(null)}
+                />
+            )}
+        </Box>
+    );
+};
 
 export default UserAnnotation;
