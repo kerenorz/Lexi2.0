@@ -7,9 +7,9 @@ import { DAY_MS, dayIn } from '../utils/participantDay';
 import { experimentsService } from './experiments.service';
 import { createChatCompletion } from './llmProviders.service';
 
-// "Two Versions of a Reply" experiment feature. Now and then the model answers the same message
-// twice, with no instruction on how to differ, and the participant sees both together and says
-// which they prefer, or neither (and may then write how they would have liked it). One-on-one only.
+// "Two Versions of a Reply" experiment feature. Now and then the participant sees a reply in two
+// versions and says which they prefer, or neither (and may then write how they would have liked it).
+// The second is asked to differ clearly, but not told how. One-on-one only.
 //
 // The first reply is held back only until it is clear whether it can be compared (see
 // HeldReply), so other replies are hardly delayed.
@@ -29,6 +29,27 @@ const CHECKED_MESSAGES = 10;
 const CHECKED_CHARS = 1000;
 
 const LINK = /https?:\/\/|\]\(/i;
+
+// Without this the two versions come out almost the same. It asks for a difference but never says
+// which: naming one would decide in advance what matters to participants.
+const secondVersionInstruction = (first: string): string =>
+    [
+        'You have already written a reply to the last message. It is between the lines below.',
+        `---\n${first}\n---`,
+        'Write the reply again as another version, with the same information, but written in a clearly different way. ' +
+            'How it differs is your choice.',
+        `Keep it between ${MIN_COMPARED_WORDS} and ${MAX_COMPARED_WORDS} words, without links. Write only the reply, ` +
+            'and do not mention that there is another version.',
+    ].join('\n\n');
+
+// The same request, with the instruction last, before the empty assistant turn that ends it.
+export const secondVersionRequest = (chatRequest: any, first: string): any => {
+    const messages = [...chatRequest.messages];
+    const last = messages[messages.length - 1];
+    const at = last?.role === 'assistant' && !last.content ? messages.length - 1 : messages.length;
+    messages.splice(at, 0, { role: 'system', content: secondVersionInstruction(first) });
+    return { ...chatRequest, messages };
+};
 
 const SENSITIVE_CHECK = [
     'You screen conversations between a person and an assistant. Answer with one word, YES or NO.',
@@ -154,7 +175,7 @@ class ReplyComparisonService {
                 timer = setTimeout(() => resolve(null), SECOND_VERSION_TIMEOUT_MS);
             });
             const both = Promise.all([
-                createChatCompletion(apiKey, provider, chatRequest, false),
+                createChatCompletion(apiKey, provider, secondVersionRequest(chatRequest, reply), false),
                 this.isSensitive([...conversation, { role: 'user', content: userText }], chatRequest.model, apiKey, provider),
             ]);
             // Losing to the timeout must not leave a rejection unhandled.
