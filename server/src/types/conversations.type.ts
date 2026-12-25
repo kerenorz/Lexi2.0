@@ -48,6 +48,8 @@ export interface IConversation {
     unshownReply?: string;
     // Quote Reply: see ConversationsModel.
     quote?: string;
+    // Ask Why After Like or Dislike: see ConversationsModel.
+    feedback?: { _id?: any; annotation: number; askedAt: Date; text?: string; answeredAt?: Date }[];
 }
 
 export interface IExplainable {

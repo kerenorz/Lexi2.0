@@ -63,6 +63,20 @@ export const conversationSchema = new Schema<IConversation>(
         // Quote Reply, user turns only: the part of a reply the participant quoted. `content` stays
         // what they typed; the model reads both (utils/quoteReply).
         quote: { type: String, required: false },
+        // Ask Why After Like or Dislike, replies only: one entry per question shown, with the mark
+        // it followed. No text means it was closed or ignored. Never sent to the browser or a model.
+        feedback: {
+            type: [
+                new Schema({
+                    annotation: { type: Number, required: true },
+                    askedAt: { type: Date, required: true },
+                    text: { type: String, required: false },
+                    answeredAt: { type: Date, required: false },
+                }),
+            ],
+            required: false,
+            default: undefined,
+        },
     },
     { versionKey: false },
 );

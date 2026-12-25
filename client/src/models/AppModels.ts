@@ -325,6 +325,8 @@ export interface ExperimentLeanType {
 
 export interface ExperimentFeatures {
     userAnnotation: boolean;
+    // With userAnnotation: a thumbs up or down opens a question asking what worked or didn't.
+    askWhy?: boolean;
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;

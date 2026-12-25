@@ -150,6 +150,7 @@ export const defaultExperiment = {
     },
     experimentFeatures: {
         userAnnotation: false,
+        askWhy: false,
         streamMessage: false,
         streamWordsPerMinute: DEFAULT_STREAM_WPM,
         imageUpload: false,

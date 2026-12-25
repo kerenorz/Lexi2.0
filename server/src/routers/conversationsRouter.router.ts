@@ -37,6 +37,7 @@ export const conversationsRouter = () => {
     router.post('/start', authenticate, conversationsController.startConversation);
     router.put('/metadata', authenticate, conversationsController.updateConversationMetadata);
     router.put('/annotation', authenticate, conversationsController.updateUserAnnotation);
+    router.post('/annotation/feedback', authenticate, conversationsController.answerFeedback);
     router.post('/finish', authenticate, conversationsController.finishConversation);
     router.post('/sendSnap', authenticate, conversationsController.sendSnap);
 

@@ -269,16 +269,19 @@ const ChatPage: React.FC<ChatPageProps> = ({
         setIsSurveyOpen(false);
     };
 
+    // Resolves to the id of the follow-up question to show under the reply, or null.
     const handleUpdateUserAnnotation = async (messageId: string, userAnnotation: UserAnnotation) => {
         try {
-            await updateUserAnnotation(messageId, userAnnotation);
+            const feedbackId = await updateUserAnnotation(messageId, userAnnotation);
             setMessages(
                 messages.map((message) => (message._id === messageId ? { ...message, userAnnotation } : message))
             );
             //console.log("Vaibhav here: ", messages)
             //console.log("Vaibhav again: ", setMessages)
+            return feedbackId;
         } catch (error) {
             console.log(error);
+            return null;
         }
     };
     
