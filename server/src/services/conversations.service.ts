@@ -355,7 +355,7 @@ class ConversationsService {
         streamRequested = false,
     ) => {
         // Kept off the turn, which goes to the provider as-is.
-        const { clientMessageId, ...turn } = message;
+        const { clientMessageId, timeZone, ...turn } = message;
         await this.assertNotAlreadySent(conversationId, clientMessageId);
 
         const [conversation, metadataConversation] = await Promise.all([
@@ -382,6 +382,7 @@ class ConversationsService {
                 streamResponse,
                 streamRequested,
                 clientMessageId,
+                timeZone,
             ),
         );
     };
@@ -408,6 +409,8 @@ class ConversationsService {
         streamRequested = false,
         // Written on the user turn only, never sent to the provider.
         clientMessageId?: string,
+        // Today's Date only; never stored.
+        timeZone?: string,
     ) => {
         const snapshotAgent = JSON.parse(JSON.stringify(metadataConversation.agent));
         // Phases only swap prompts, so resolving before the pacing gates changes nothing else.
@@ -473,7 +476,7 @@ class ConversationsService {
         const og_text = { ...message };
         //console.log(og_text)
         const messages: any[] = this.getConversationMessages(agent, conversation, message, val, ar, ccr, vai);
-        const chatRequest = await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation);
+        const chatRequest = await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation, timeZone);
         const userTurn = await this.createMessageDoc(
             withClientMessageId(message, clientMessageId),
             conversationId,
@@ -1121,7 +1124,7 @@ class ConversationsService {
 
     audio = async (message, conversationId: string, callerUserId: string, callerRole: string, streamResponse?) => {
         // Duplicate check before transcription, which is a billed Whisper call.
-        const { clientMessageId, ...turn } = message;
+        const { clientMessageId, timeZone, ...turn } = message;
         await this.assertNotAlreadySent(conversationId, clientMessageId);
 
         const [conversation, metadataConversation] = await Promise.all([
@@ -1142,6 +1145,7 @@ class ConversationsService {
                 metadataConversation,
                 streamResponse,
                 clientMessageId,
+                timeZone,
             ),
         );
     };
@@ -1158,6 +1162,8 @@ class ConversationsService {
         streamResponse?,
         // Written on the user turn only.
         clientMessageId?: string,
+        // Today's Date only; never stored.
+        timeZone?: string,
     ) => {
         const snapshotAgent = JSON.parse(JSON.stringify(metadataConversation.agent));
         // Phases, as in oneOnOneRound. +1: the user turn isn't persisted yet.
@@ -1228,7 +1234,7 @@ class ConversationsService {
 
         const og_text = { ...message };
         const messages: any[] = this.getConversationMessages(agent, conversation, message, val, ar, ccr, vai);
-        const chatRequest = await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation);
+        const chatRequest = await this.withTurnContext(this.getChatRequest(agent, messages), metadataConversation, timeZone);
 
         const userTurn = await this.createMessageDoc(
             withClientMessageId(message, clientMessageId),
@@ -2586,9 +2592,13 @@ class ConversationsService {
     };
 
     // Today's date and web search, when the experiment switched them on (Experiment Features).
-    private withTurnContext = async <R extends { messages: any[] }>(chatRequest: R, metadataConversation: any) => {
+    private withTurnContext = async <R extends { messages: any[] }>(
+        chatRequest: R,
+        metadataConversation: any,
+        timeZone?: string,
+    ) => {
         const features = await experimentsService.getExperimentFeatures(String(metadataConversation.experimentId));
-        return applyTurnContext(chatRequest, features);
+        return applyTurnContext(chatRequest, features, timeZone);
     };
 
     private getChatRequest = (agent: IAgent, messages: Message[]) => {

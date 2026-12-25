@@ -13,6 +13,7 @@ import { ExperimentsModel } from '../models/ExperimentsModel';
 import { authCookieOptions } from '../utils/cookieOptions';
 import { withConversationLock } from '../utils/conversationLock';
 import { clientMessageIdOf } from '../utils/clientMessageId';
+import { timeZoneOf } from '../utils/timeZone';
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -80,9 +81,16 @@ async function assertOwnsConversation(conversationId: string, userId: string, ro
 function toParticipantMessage<C extends string | Buffer>(sent: {
     content: C;
     clientMessageId?: unknown;
-}): { role: 'user'; content: C; clientMessageId?: string } {
+    timeZone?: unknown;
+}): { role: 'user'; content: C; clientMessageId?: string; timeZone?: string } {
     const clientMessageId = clientMessageIdOf(sent.clientMessageId);
-    return { role: 'user', content: sent.content, ...(clientMessageId !== undefined && { clientMessageId }) };
+    const timeZone = timeZoneOf(sent.timeZone);
+    return {
+        role: 'user',
+        content: sent.content,
+        ...(clientMessageId !== undefined && { clientMessageId }),
+        ...(timeZone !== undefined && { timeZone }),
+    };
 }
 
 class ConversationsController {
