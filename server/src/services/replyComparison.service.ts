@@ -33,7 +33,8 @@ const LINK = /https?:\/\/|\]\(/i;
 // Left to itself, or only told to differ, the model swaps a few words. So it first lists ways in
 // which this reply could be written differently, and one of them, drawn by the server, is used. The
 // list is the model's: naming the ways ourselves would decide in advance what matters to
-// participants. The draw keeps it from always picking its favourite.
+// participants. The draw keeps it from always picking its favourite. Novelty forms are ruled out:
+// a rhymed answer to an everyday question is easy to reject and says nothing about preferences.
 export const WAYS_LISTED = 10;
 
 const secondVersionInstruction = (first: string, drawn: number): string =>
@@ -42,7 +43,9 @@ const secondVersionInstruction = (first: string, drawn: number): string =>
         `---\n${first}\n---`,
         `Step 1. List ${WAYS_LISTED} ways in which this same reply could be written differently. Each must be a ` +
             'different kind of difference, one that a reader would notice at once. Swapping words or rephrasing ' +
-            'sentences one by one does not count.',
+            'sentences one by one does not count. Each must also be a way in which someone could really want a chat ' +
+            'assistant to answer this message in everyday use. No novelty forms, such as poems, stories, role play ' +
+            'or jokes, unless the message itself asked for one; then every way must keep the form it asked for.',
         `Step 2. Write the reply again using way number ${drawn}, and make the difference clear. Keep the same ` +
             `information and the same language. Use ${MIN_COMPARED_WORDS} to ${MAX_COMPARED_WORDS} words and no ` +
             'links, and do not mention that there is another version. It is read in a chat and nothing in it can ' +
