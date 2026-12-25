@@ -18,6 +18,7 @@ import { requestReplyStop } from '../utils/replyStop';
 import { clientMessageIdOf } from '../utils/clientMessageId';
 import { messageImagesOf } from '../utils/messageImage';
 import { timeZoneOf } from '../utils/timeZone';
+import { cleanQuote } from '../utils/quoteReply';
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -81,23 +82,34 @@ async function assertOwnsConversation(conversationId: string, userId: string, ro
 
 // Builds the participant's turn server-side. Never forward the client's object: a forged
 // `role: 'assistant'|'system'` would be stored and replayed to the model.
-// Only `content`, a well-formed `clientMessageId` (for re-send dedup) and up to 5 valid pictures cross over.
+// Only `content`, a well-formed `clientMessageId` (for re-send dedup) and up to 5 valid pictures cross over;
+// also the browser's `timeZone` (Today's Date) and the `quote` (Quote Reply).
 function toParticipantMessage<C extends string | Buffer>(sent: {
     content: C;
     clientMessageId?: unknown;
     images?: unknown;
     image?: unknown;
     timeZone?: unknown;
-}): { role: 'user'; content: C; clientMessageId?: string; images?: string[]; timeZone?: string } {
+    quote?: unknown;
+}): {
+    role: 'user';
+    content: C;
+    clientMessageId?: string;
+    images?: string[];
+    timeZone?: string;
+    quote?: string;
+} {
     const clientMessageId = clientMessageIdOf(sent.clientMessageId);
     const images = messageImagesOf(sent.images, sent.image);
     const timeZone = timeZoneOf(sent.timeZone);
+    const quote = cleanQuote(sent.quote);
     return {
         role: 'user',
         content: sent.content,
         ...(clientMessageId !== undefined && { clientMessageId }),
         ...(images !== undefined && { images }),
         ...(timeZone !== undefined && { timeZone }),
+        ...(quote !== undefined && { quote }),
     };
 }
 
