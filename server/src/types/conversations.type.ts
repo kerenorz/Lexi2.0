@@ -54,6 +54,7 @@ export interface IConversation {
     comparison?: {
         versions: string[];
         firstWritten: number;
+        difference?: string;
         shownAt: Date;
         choice?: string;
         chosenAt?: Date;

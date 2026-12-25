@@ -86,6 +86,8 @@ export const conversationSchema = new Schema<IConversation>(
                     // In the order shown, which is random; firstWritten is the original's position.
                     versions: { type: [String], required: true },
                     firstWritten: { type: Number, required: true },
+                    // How the second one written differs from the original, in the model's words.
+                    difference: { type: String, required: false },
                     shownAt: { type: Date, required: true },
                     // '0' | '1' (a position) | 'neither'
                     choice: { type: String, required: false },
