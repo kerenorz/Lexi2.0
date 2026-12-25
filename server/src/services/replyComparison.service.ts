@@ -9,7 +9,7 @@ import { createChatCompletion } from './llmProviders.service';
 
 // "Two Versions of a Reply" experiment feature. Now and then the participant sees a reply in two
 // versions and says which they prefer, or neither (and may then write how they would have liked it).
-// The second is asked to differ clearly, but not told how. One-on-one only.
+// One-on-one only.
 //
 // The first reply is held back only until it is clear whether it can be compared (see
 // HeldReply), so other replies are hardly delayed.
@@ -22,7 +22,7 @@ export const DEFAULT_TWO_VERSIONS_CHANCE = 33;
 export const MIN_COMPARED_WORDS = 40;
 export const MAX_COMPARED_WORDS = 80;
 // The second version and the check together. Past this the first reply is shown alone.
-const SECOND_VERSION_TIMEOUT_MS = 20 * 1000;
+const SECOND_VERSION_TIMEOUT_MS = 25 * 1000;
 const MAX_REWRITE_CHARS = 4000;
 // What the check for emotional or medical conversations reads.
 const CHECKED_MESSAGES = 10;
@@ -30,25 +30,52 @@ const CHECKED_CHARS = 1000;
 
 const LINK = /https?:\/\/|\]\(/i;
 
-// Without this the two versions come out almost the same. It asks for a difference but never says
-// which: naming one would decide in advance what matters to participants.
-const secondVersionInstruction = (first: string): string =>
+// Left to itself, or only told to differ, the model swaps a few words. So it first lists ways in
+// which this reply could be written differently, and one of them, drawn by the server, is used. The
+// list is the model's: naming the ways ourselves would decide in advance what matters to
+// participants. The draw keeps it from always picking its favourite.
+export const WAYS_LISTED = 10;
+
+const secondVersionInstruction = (first: string, drawn: number): string =>
     [
         'You have already written a reply to the last message. It is between the lines below.',
         `---\n${first}\n---`,
-        'Write the reply again as another version, with the same information, but written in a clearly different way. ' +
-            'How it differs is your choice.',
-        `Keep it between ${MIN_COMPARED_WORDS} and ${MAX_COMPARED_WORDS} words, without links. Write only the reply, ` +
-            'and do not mention that there is another version.',
+        `Step 1. List ${WAYS_LISTED} ways in which this same reply could be written differently. Each must be a ` +
+            'different kind of difference, one that a reader would notice at once. Swapping words or rephrasing ' +
+            'sentences one by one does not count.',
+        `Step 2. Write the reply again using way number ${drawn}, and make the difference clear. Keep the same ` +
+            `information and the same language. Use ${MIN_COMPARED_WORDS} to ${MAX_COMPARED_WORDS} words and no ` +
+            'links, and do not mention that there is another version.',
+        'Answer in exactly this form:',
+        '<ways>the numbered list</ways>\n<way>the way you used, in one short sentence in English</way>\n' +
+            '<reply>the new reply only</reply>',
     ].join('\n\n');
 
-// The same request, with the instruction last, before the empty assistant turn that ends it.
-export const secondVersionRequest = (chatRequest: any, first: string): any => {
-    const messages = [...chatRequest.messages];
+// Room for the list as well, where the agent's own limit is low.
+const SECOND_VERSION_MAX_TOKENS = 1500;
+
+// The same conversation, with the instruction last, before the empty assistant turn that ends it.
+// No web tools: the information is already in the first version.
+export const secondVersionRequest = (chatRequest: any, first: string, drawn: number): any => {
+    const { webSearch: _search, webPageReading: _reading, ...request } = chatRequest;
+    const messages = [...request.messages];
     const last = messages[messages.length - 1];
     const at = last?.role === 'assistant' && !last.content ? messages.length - 1 : messages.length;
-    messages.splice(at, 0, { role: 'system', content: secondVersionInstruction(first) });
-    return { ...chatRequest, messages };
+    messages.splice(at, 0, { role: 'system', content: secondVersionInstruction(first, drawn) });
+    return {
+        ...request,
+        messages,
+        ...(request.max_tokens && { max_tokens: Math.max(request.max_tokens, SECOND_VERSION_MAX_TOKENS) }),
+    };
+};
+
+// The new reply and how it differs, or null when the answer isn't in the form asked for.
+export const parseSecondVersion = (answer: string): { reply: string; difference: string } | null => {
+    // Greedy up to the last closing tag; the list may mention the tags.
+    const after = answer.slice(answer.lastIndexOf('</ways>') + 1);
+    const reply = after.match(/<reply>([\s\S]*)<\/reply>/i)?.[1].trim();
+    if (!reply) return null;
+    return { reply, difference: after.match(/<way>([\s\S]*?)<\/way>/i)?.[1].trim().slice(0, 500) ?? '' };
 };
 
 const SENSITIVE_CHECK = [
@@ -116,6 +143,8 @@ export interface Comparison {
     versions: string[];
     // Position of the reply that was written first (the order shown is random).
     firstWritten: number;
+    // How the other one differs from it, in the model's words. Never shown to the participant.
+    difference: string;
 }
 
 class ReplyComparisonService {
@@ -174,22 +203,26 @@ class ReplyComparisonService {
             const timeout = new Promise<null>((resolve) => {
                 timer = setTimeout(() => resolve(null), SECOND_VERSION_TIMEOUT_MS);
             });
+            const drawn = 1 + Math.floor(Math.random() * WAYS_LISTED);
             const both = Promise.all([
-                createChatCompletion(apiKey, provider, secondVersionRequest(chatRequest, reply), false),
+                createChatCompletion(apiKey, provider, secondVersionRequest(chatRequest, reply, drawn), false),
                 this.isSensitive([...conversation, { role: 'user', content: userText }], chatRequest.model, apiKey, provider),
             ]);
             // Losing to the timeout must not leave a rejection unhandled.
             both.catch(() => undefined);
             const result = await Promise.race([both, timeout]);
             if (!result) return alone(`no second version within ${SECOND_VERSION_TIMEOUT_MS / 1000}s`);
-            const [second, sensitive] = result;
+            const [answer, sensitive] = result;
             if (sensitive) return alone('the conversation was judged emotional or medical');
+            const parsed = parseSecondVersion(answer);
+            if (!parsed) return alone('second version came in the wrong form');
+            const { reply: second, difference } = parsed;
             if (!isComparable(second)) return alone(`second version ${unfitReason(second)}`);
             const written = [reply, second].map((text) => stripCitationMarkers(text));
             if (written[0].trim() === written[1].trim()) return alone('both versions are identical');
             console.log(`[two versions] both shown, after ${Date.now() - startedAt}ms`);
             const firstWritten = Math.random() < 0.5 ? 0 : 1;
-            return { versions: firstWritten === 0 ? written : [written[1], written[0]], firstWritten };
+            return { versions: firstWritten === 0 ? written : [written[1], written[0]], firstWritten, difference };
         } catch (error: any) {
             console.warn(`[two versions] first reply shown alone: ${error?.message ?? error}`);
             return null;

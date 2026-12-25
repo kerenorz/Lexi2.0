@@ -160,6 +160,8 @@ const messagesSheetCol = [
     { header: 'Preferred Version', key: 'preferredVersion' },
     { header: 'Preferred Wording', key: 'preferredWording' },
     { header: 'Version Chosen At', key: 'versionChosenAt', style: { numFmt: 'yyyy-mm-dd hh:mm:ss' } },
+    // How the version written second differs from the first, in the model's words.
+    { header: 'Difference Between Versions', key: 'versionDifference' },
 ];
 
 // User Memory and Auto Memory: one row per saved item, removed ones included.
@@ -220,6 +222,7 @@ const comparisonFields = (comparison: any) => {
         preferredVersion: choice == null ? 'Ignored' : choice === 'neither' ? 'Neither' : position(Number(choice)),
         preferredWording: comparison.rewrite ?? undefined,
         versionChosenAt: comparison.chosenAt ?? undefined,
+        versionDifference: comparison.difference || undefined,
     };
 };
 
