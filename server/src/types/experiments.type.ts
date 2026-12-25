@@ -112,6 +112,8 @@ export interface ExperimentFeatures {
     askWhy?: boolean;
     // Now and then a 1-1 reply comes in two versions and the participant says which they prefer.
     twoVersions?: boolean;
+    // The chance, in percent, at each reply. Absent: DEFAULT_TWO_VERSIONS_CHANCE.
+    twoVersionsChance?: number;
     streamMessage: boolean;
     // Client reveal rate for streamed text (word = 5 chars). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;

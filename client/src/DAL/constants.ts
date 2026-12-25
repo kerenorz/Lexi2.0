@@ -128,6 +128,9 @@ export const msPerRevealedChar = (wpm?: number | null): number => {
     return 60000 / (safe * CHARS_PER_WORD);
 };
 
+// Two Versions of a Reply: the chance, in percent, at each reply. The server has the same default.
+export const DEFAULT_TWO_VERSIONS_CHANCE = 33;
+
 export const defaultExperiment = {
     title: '',
     description: '',
@@ -152,6 +155,7 @@ export const defaultExperiment = {
         userAnnotation: false,
         askWhy: false,
         twoVersions: false,
+        twoVersionsChance: DEFAULT_TWO_VERSIONS_CHANCE,
         streamMessage: false,
         streamWordsPerMinute: DEFAULT_STREAM_WPM,
         imageUpload: false,
