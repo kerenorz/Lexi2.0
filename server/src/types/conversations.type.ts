@@ -50,6 +50,16 @@ export interface IConversation {
     quote?: string;
     // Ask Why After Like or Dislike: see ConversationsModel.
     feedback?: { _id?: any; annotation: number; askedAt: Date; text?: string; answeredAt?: Date }[];
+    // Two Versions of a Reply: see ConversationsModel.
+    comparison?: {
+        versions: string[];
+        firstWritten: number;
+        shownAt: Date;
+        choice?: string;
+        chosenAt?: Date;
+        rewrite?: string;
+        rewrittenAt?: Date;
+    };
 }
 
 export interface IExplainable {

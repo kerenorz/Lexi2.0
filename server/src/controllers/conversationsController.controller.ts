@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { conversationsService } from '../services/conversations.service';
 import { conversationHistoryService } from '../services/conversationHistory.service';
 import { conversationStartService } from '../services/conversationStart.service';
+import { replyComparisonService } from '../services/replyComparison.service';
 import { replyFeedbackService } from '../services/replyFeedback.service';
 import { requestHandler } from '../utils/requestHandler';
 import { AppError, httpStatusOf } from '../utils/errors';
@@ -647,6 +648,24 @@ class ConversationsController {
         const { messageId, feedbackId, text } = req.body ?? {};
         const conversationId = await this.ownConversationOfMessage(messageId, req);
         await replyFeedbackService.answer(messageId, conversationId, feedbackId, text);
+        res.status(200).send();
+    });
+
+    // Two Versions of a Reply. Locked, so a message sent right after the choice is answered from the
+    // chosen version.
+    chooseVersion = requestHandler(async (req: Request, res: Response) => {
+        const { messageId, choice } = req.body ?? {};
+        const conversationId = await this.ownConversationOfMessage(messageId, req);
+        const content = await withConversationLock(conversationId, () =>
+            replyComparisonService.choose(messageId, conversationId, choice),
+        );
+        res.status(200).send({ content });
+    });
+
+    rewriteVersion = requestHandler(async (req: Request, res: Response) => {
+        const { messageId, text } = req.body ?? {};
+        const conversationId = await this.ownConversationOfMessage(messageId, req);
+        await replyComparisonService.rewrite(messageId, conversationId, text);
         res.status(200).send();
     });
 

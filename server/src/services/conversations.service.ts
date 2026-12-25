@@ -23,6 +23,7 @@ import { experimentsService } from './experiments.service';
 import { usersService } from './users.service';
 import { apiKeysService } from './apiKeys.service';
 import { createChatCompletion, getProviderFromModel } from './llmProviders.service';
+import { Comparison, HeldReply, replyComparisonService } from './replyComparison.service';
 import { userMemoryService } from './userMemory.service';
 import {
     StoredMsg,
@@ -546,6 +547,28 @@ class ConversationsService {
         // HD and split replies are generated buffered; must agree with the controller's gate.
         let assistantMessage = '';
         let stoppedByUser = false;
+        // Two Versions of a Reply: this reply may be shown with a second version.
+        let comparison: Comparison | null = null;
+        const mayCompare =
+            !humanized &&
+            !splitting &&
+            !(ccr != null && vai != null) &&
+            (await replyComparisonService.mayCompare({
+                meta: metadataConversation,
+                conversation,
+                message,
+                callerUserId,
+                timeZone,
+            }));
+        const compare = (reply: string) =>
+            replyComparisonService.compare({
+                reply,
+                chatRequest,
+                conversation,
+                userText: message.content,
+                apiKey: decryptedKey,
+                provider,
+            });
         if (streamResponse && !humanized && !splitting) {
             // Stop Button: a stop ends the provider call at once, even before any text; the round
             // then saves what was written so far, and the stop request trims it to what was shown.
@@ -554,12 +577,23 @@ class ConversationsService {
                     ? openStoppableReply(conversationId, clientMessageId)
                     : null;
             let written = '';
-            const complete = () =>
-                createChatCompletion(decryptedKey, provider, chatRequest, true, async (chunk) => {
+            const heldReply = mayCompare ? new HeldReply(streamResponse) : null;
+            const complete = async () => {
+                const reply = await createChatCompletion(decryptedKey, provider, chatRequest, true, async (chunk) => {
                     if (stop?.requested) throw new ReplyStoppedError();
                     written += chunk;
-                    await streamResponse(chunk);
+                    await (heldReply ? heldReply.push(chunk) : streamResponse(chunk));
                 });
+                if (heldReply?.isHeld) {
+                    comparison = await compare(reply);
+                    if (stop?.requested) {
+                        comparison = null;
+                        throw new ReplyStoppedError();
+                    }
+                    if (!comparison) await heldReply.release();
+                }
+                return reply;
+            };
             try {
                 if (stop?.requested) throw new ReplyStoppedError();
                 assistantMessage = stop ? await withReplyStop(stop.signal, complete) : await complete();
@@ -573,6 +607,7 @@ class ConversationsService {
             }
         } else {
             assistantMessage = await createChatCompletion(decryptedKey, provider, chatRequest, false);
+            if (mayCompare) comparison = await compare(assistantMessage);
         }
         // Stopped before any text: the participant's message stays, with no reply.
         if (stoppedByUser && !assistantMessage.trim()) {
@@ -656,7 +691,8 @@ class ConversationsService {
 
         const savedMessage = await this.createMessageDoc(
             {
-                content: assistantMessage,
+                // Two versions: the one shown first, until the participant chooses.
+                content: comparison ? comparison.versions[0] : assistantMessage,
                 role: 'assistant',
                 timeDelay: timeDelay,
                 prev_message: prev_message,
@@ -684,6 +720,7 @@ class ConversationsService {
         if (stoppedByUser) {
             await ConversationsModel.updateOne({ _id: savedMessage._id }, { $set: { stoppedByUser: true } });
         }
+        if (comparison) await replyComparisonService.record(savedMessage._id, comparison);
 
         await this.countUserRound(conversationId, round);
         await this.evaluateSegmentAfterRound(conversationId, metadataConversation);
@@ -710,7 +747,7 @@ class ConversationsService {
             );
         }
 
-        return savedMessage;
+        return comparison ? { ...savedMessage, comparison: { versions: comparison.versions } } : savedMessage;
     };
 
     // Group round, batch: returns all agent replies at once. No audio / VA / explainable.

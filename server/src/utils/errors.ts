@@ -22,6 +22,8 @@ export type ErrorReason =
     | 'CONVERSATION_NOT_OWNED'
     // A well-formed message id that names nothing (vs. "not yours").
     | 'MESSAGE_NOT_FOUND'
+    // Two Versions of a Reply: already answered, or the conversation went on.
+    | 'COMPARISON_CLOSED'
     | 'NOT_GROUP_CONVERSATION'
     | 'GROUP_CONVERSATION'
     | 'CANNOT_CREATE_FOR_OTHER_USER'

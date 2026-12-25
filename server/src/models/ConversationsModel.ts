@@ -77,6 +77,27 @@ export const conversationSchema = new Schema<IConversation>(
             required: false,
             default: undefined,
         },
+        // Two Versions of a Reply, replies only. `content` is the version shown first until the
+        // participant chooses, and the chosen one after. No choice means they wrote on or left.
+        // Never sent to a model.
+        comparison: {
+            type: new Schema(
+                {
+                    // In the order shown, which is random; firstWritten is the original's position.
+                    versions: { type: [String], required: true },
+                    firstWritten: { type: Number, required: true },
+                    shownAt: { type: Date, required: true },
+                    // '0' | '1' (a position) | 'neither'
+                    choice: { type: String, required: false },
+                    chosenAt: { type: Date, required: false },
+                    // After 'neither': how the participant would have liked it.
+                    rewrite: { type: String, required: false },
+                    rewrittenAt: { type: Date, required: false },
+                },
+                { _id: false },
+            ),
+            required: false,
+        },
     },
     { versionKey: false },
 );

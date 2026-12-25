@@ -1020,6 +1020,8 @@ const InputBox: React.FC<InputBoxProps> = ({
                         role: 'assistant',
                         _id: message._id,
                         userAnnotation: message.userAnnotation,
+                        // Two Versions of a Reply: nothing was typed out, both come at once.
+                        ...(message.comparison && { comparison: message.comparison }),
                     },
                 ];
             }

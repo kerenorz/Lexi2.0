@@ -5,7 +5,13 @@ import ThumbUpOutlinedIcon from '@mui/icons-material/ThumbUpOutlined';
 import { Box } from '@mui/material';
 import { MessageType } from '@root/models/AppModels';
 import { useRef, useState } from 'react';
-import ReplyFeedbackBox from './ReplyFeedbackBox';
+import { sendReplyFeedback } from '@DAL/server-requests/conversations';
+import QuestionBox from './QuestionBox';
+
+const QUESTIONS = {
+    '1': 'What worked for you in this reply?',
+    '-1': "What didn't work for you in this reply?",
+};
 
 interface MessageProps {
     message: MessageType;
@@ -57,11 +63,10 @@ const UserAnnotation: React.FC<MessageProps> = ({ message, handleUpdateUserAnnot
                 )}
             </Box>
             {question && (
-                <ReplyFeedbackBox
+                <QuestionBox
                     key={question.feedbackId}
-                    messageId={message._id}
-                    feedbackId={question.feedbackId}
-                    annotation={question.annotation}
+                    question={QUESTIONS[question.annotation]}
+                    onSend={(text) => sendReplyFeedback(message._id, question.feedbackId, text)}
                     onClose={() => setQuestion(null)}
                 />
             )}

@@ -153,6 +153,13 @@ const messagesSheetCol = [
     { header: 'Why Questions Shown', key: 'whyShown' },
     { header: 'Why Questions Ignored', key: 'whyIgnored' },
     { header: 'Why Answered At', key: 'whyAnsweredAt', style: { numFmt: 'yyyy-mm-dd hh:mm:ss' } },
+    // Two Versions of a Reply. Content is the version that stayed in the chat.
+    { header: 'Version Shown First', key: 'versionShownFirst' },
+    { header: 'Version Shown Second', key: 'versionShownSecond' },
+    { header: 'Version Written First', key: 'versionWrittenFirst' },
+    { header: 'Preferred Version', key: 'preferredVersion' },
+    { header: 'Preferred Wording', key: 'preferredWording' },
+    { header: 'Version Chosen At', key: 'versionChosenAt', style: { numFmt: 'yyyy-mm-dd hh:mm:ss' } },
 ];
 
 // User Memory and Auto Memory: one row per saved item, removed ones included.
@@ -199,6 +206,20 @@ const feedbackFields = (feedback: any[] | undefined) => {
         whyShown: feedback.length,
         whyIgnored: feedback.length - answered.length,
         whyAnsweredAt: answered.length ? answered[answered.length - 1].answeredAt : undefined,
+    };
+};
+
+const comparisonFields = (comparison: any) => {
+    if (!comparison) return {};
+    const position = (index: number) => (index === 0 ? 'First' : 'Second');
+    const { choice } = comparison;
+    return {
+        versionShownFirst: comparison.versions[0],
+        versionShownSecond: comparison.versions[1],
+        versionWrittenFirst: position(comparison.firstWritten),
+        preferredVersion: choice == null ? 'Ignored' : choice === 'neither' ? 'Neither' : position(Number(choice)),
+        preferredWording: comparison.rewrite ?? undefined,
+        versionChosenAt: comparison.chosenAt ?? undefined,
     };
 };
 
@@ -1044,6 +1065,7 @@ class DataAggregationService {
                             replyStoppedBeforeText: message.replyStoppedBeforeText ? 'Yes' : undefined,
                             unshownReply: message.unshownReply ?? undefined,
                             ...feedbackFields(message.feedback),
+                            ...comparisonFields(message.comparison),
                         });
                     });
                     console.log(agent.condition.cameraCaptureRate)

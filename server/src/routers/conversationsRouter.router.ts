@@ -38,6 +38,8 @@ export const conversationsRouter = () => {
     router.put('/metadata', authenticate, conversationsController.updateConversationMetadata);
     router.put('/annotation', authenticate, conversationsController.updateUserAnnotation);
     router.post('/annotation/feedback', authenticate, conversationsController.answerFeedback);
+    router.post('/comparison/choice', authenticate, conversationsController.chooseVersion);
+    router.post('/comparison/rewrite', authenticate, conversationsController.rewriteVersion);
     router.post('/finish', authenticate, conversationsController.finishConversation);
     router.post('/sendSnap', authenticate, conversationsController.sendSnap);
 

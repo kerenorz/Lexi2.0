@@ -2,7 +2,9 @@ import { Box, Typography } from "@mui/material";
 import theme from "@root/Theme";
 import { MessageType } from "@root/models/AppModels";
 import MessageMarkdown from "./MessageMarkdown";
+import QuestionBox from "./QuestionBox";
 import UserAnnotation from "./UserAnnotation";
+import { sendPreferredWording } from '@DAL/server-requests/conversations';
 import { withUserMessageLinks } from "./userMessageLinks";
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
@@ -19,6 +21,7 @@ interface MessageProps {
     // Experiment option "Chat App Look": the participant's messages in a light grey bubble and the
     // assistant's replies as plain text across the page, as in familiar chat apps (one-on-one only).
     chatAppLook?: boolean;
+    onUpdateReply?: (messageId: string, change: Partial<MessageType>) => void;
 }
 
 // The participant's bubble in the chat-app look.
@@ -32,6 +35,7 @@ const Message: React.FC<MessageProps> = ({
     handleUpdateUserAnnotation,
     speakerColor,
     chatAppLook = false,
+    onUpdateReply,
 }) => {
     const isUser = role === "user";
     // A reply shown as plain text, without a bubble.
@@ -243,6 +247,14 @@ const Message: React.FC<MessageProps> = ({
                         key={message._id}
                         message={message}
                         handleUpdateUserAnnotation={handleUpdateUserAnnotation}
+                    />
+                )}
+                {!isUser && message.askRewrite && message._id && (
+                    <QuestionBox
+                        question="How would you have liked it to be written?"
+                        closeText="Skip"
+                        onSend={(text) => sendPreferredWording(message._id, text)}
+                        onClose={() => onUpdateReply?.(message._id, { askRewrite: undefined })}
                     />
                 )}
             </Box>

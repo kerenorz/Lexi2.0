@@ -110,6 +110,8 @@ export interface ExperimentFeatures {
     userAnnotation: boolean;
     // With userAnnotation: a thumbs up or down opens a question asking what worked or didn't.
     askWhy?: boolean;
+    // Now and then a 1-1 reply comes in two versions and the participant says which they prefer.
+    twoVersions?: boolean;
     streamMessage: boolean;
     // Client reveal rate for streamed text (word = 5 chars). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;

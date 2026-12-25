@@ -1,29 +1,25 @@
 import CloseIcon from '@mui/icons-material/Close';
 import { Box, Button, IconButton, TextField, Typography } from '@mui/material';
-import { sendReplyFeedback } from '@DAL/server-requests/conversations';
 import { useEffect, useRef, useState } from 'react';
 import { enterKeyHintFor, isTouchFirstDevice, shouldSendOnEnter } from './input-box/enterKey';
 
-// Experiment option "Ask Why After Like or Dislike": one open question under a reply the
-// participant marked. It can be closed or ignored; the conversation goes on either way.
+// One open question under a reply, with a text box. It can be closed or ignored; the conversation
+// goes on either way. Used by "Ask Why After Like or Dislike" and "Two Versions of a Reply".
 
 const THANKS_MS = 3000;
 // The server cuts at the same length.
-const MAX_FEEDBACK_CHARS = 4000;
+const MAX_ANSWER_CHARS = 4000;
 
-const QUESTIONS = {
-    '1': 'What worked for you in this reply?',
-    '-1': "What didn't work for you in this reply?",
-};
-
-interface ReplyFeedbackBoxProps {
-    messageId: string;
-    feedbackId: string;
-    annotation: 1 | -1;
+interface QuestionBoxProps {
+    question: string;
+    onSend: (text: string) => Promise<void>;
+    // Closed by the participant, or done.
     onClose: () => void;
+    // Closes with a text button instead of an X.
+    closeText?: string;
 }
 
-const ReplyFeedbackBox: React.FC<ReplyFeedbackBoxProps> = ({ messageId, feedbackId, annotation, onClose }) => {
+const QuestionBox: React.FC<QuestionBoxProps> = ({ question, onSend, onClose, closeText }) => {
     const [text, setText] = useState('');
     const [status, setStatus] = useState<'open' | 'sending' | 'failed' | 'sent'>('open');
     const boxRef = useRef<HTMLDivElement>(null);
@@ -46,7 +42,7 @@ const ReplyFeedbackBox: React.FC<ReplyFeedbackBoxProps> = ({ messageId, feedback
         if (!text.trim() || status === 'sending') return;
         setStatus('sending');
         try {
-            await sendReplyFeedback(messageId, feedbackId, text);
+            await onSend(text);
             setStatus('sent');
         } catch {
             // The text stays, so nothing typed is lost.
@@ -74,11 +70,17 @@ const ReplyFeedbackBox: React.FC<ReplyFeedbackBoxProps> = ({ messageId, feedback
         >
             <Box display="flex" alignItems="center" justifyContent="space-between">
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    {QUESTIONS[annotation]}
+                    {question}
                 </Typography>
-                <IconButton size="small" aria-label="Close the question" onClick={onClose}>
-                    <CloseIcon sx={{ fontSize: '1.1rem' }} />
-                </IconButton>
+                {closeText ? (
+                    <Button size="small" sx={{ textTransform: 'none' }} onClick={onClose}>
+                        {closeText}
+                    </Button>
+                ) : (
+                    <IconButton size="small" aria-label="Close the question" onClick={onClose}>
+                        <CloseIcon sx={{ fontSize: '1.1rem' }} />
+                    </IconButton>
+                )}
             </Box>
             <Box display="flex" alignItems="flex-end" gap={1}>
                 <TextField
@@ -98,9 +100,9 @@ const ReplyFeedbackBox: React.FC<ReplyFeedbackBoxProps> = ({ messageId, feedback
                     // Per-text direction, as in the chat.
                     inputProps={{
                         dir: 'auto',
-                        maxLength: MAX_FEEDBACK_CHARS,
+                        maxLength: MAX_ANSWER_CHARS,
                         enterKeyHint: enterKeyHintFor(isTouchFirstDevice()),
-                        'aria-label': QUESTIONS[annotation],
+                        'aria-label': question,
                     }}
                 />
                 <Button
@@ -121,4 +123,4 @@ const ReplyFeedbackBox: React.FC<ReplyFeedbackBoxProps> = ({ messageId, feedback
     );
 };
 
-export default ReplyFeedbackBox;
+export default QuestionBox;
