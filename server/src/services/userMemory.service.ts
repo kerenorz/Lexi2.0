@@ -170,6 +170,10 @@ class UserMemoryService {
         return doc?.items ?? [];
     };
 
+    // Everything saved for one participant, removed items included. For the researcher's export only.
+    getForExport = async (userId: string, experimentId: string): Promise<any> =>
+        UserMemoryModel.findOne({ userId, experimentId }).lean();
+
     private getMemory = async (
         userId: string,
         experimentId: string,
