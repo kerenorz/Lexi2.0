@@ -95,6 +95,11 @@ export const stripCitationMarkers = (content: string): string =>
 export const tidyCitations = (content: string): string =>
     content.replace(/\(\s*(\[[^\]\n]+\]\([^)\s]+\))\s*\)/g, ' $1');
 
+// Boxes written as characters at the start of a line ("\u2610 text"), hidden like a checklist's boxes.
+const BOX_CHARACTER = /^(\s*(?:(?:[-*+]|\d+[.)])\s+)?)[\u2610\u2611\u2612\u25A1\u25A2]\uFE0F?[ \t]*/gm;
+
+export const dropBoxes = (content: string): string => content.replace(BOX_CHARACTER, '$1');
+
 // Inside a card the whole card is the link, so its own link renders as plain text (no nested <a>).
 const CardHrefContext = createContext<string | null>(null);
 const CardListContext = createContext(false);
@@ -267,6 +272,8 @@ const components: Components = {
     ul: UnorderedList as Components['ul'],
     ol: OrderedList as Components['ol'],
     li: ListItem as Components['li'],
+    // Checklists ("- [ ] text") show as plain points: a box that can't be ticked looks broken in a chat.
+    input: () => null,
     h1: Heading,
     h2: Heading,
     h3: Heading,
@@ -330,7 +337,7 @@ const components: Components = {
 const MessageMarkdown: React.FC<{ content: unknown }> = ({ content }) =>
     typeof content === 'string' ? (
         <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
-            {tidyCitations(stripCitationMarkers(content))}
+            {dropBoxes(tidyCitations(stripCitationMarkers(content)))}
         </ReactMarkdown>
     ) : null;
 

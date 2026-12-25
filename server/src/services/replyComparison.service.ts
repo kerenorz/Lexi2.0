@@ -45,7 +45,8 @@ const secondVersionInstruction = (first: string, drawn: number): string =>
             'sentences one by one does not count.',
         `Step 2. Write the reply again using way number ${drawn}, and make the difference clear. Keep the same ` +
             `information and the same language. Use ${MIN_COMPARED_WORDS} to ${MAX_COMPARED_WORDS} words and no ` +
-            'links, and do not mention that there is another version.',
+            'links, and do not mention that there is another version. It is read in a chat and nothing in it can ' +
+            'be clicked or filled in, so no checkboxes.',
         'Answer in exactly this form:',
         '<ways>the numbered list</ways>\n<way>the way you used, in one short sentence in English</way>\n' +
             '<reply>the new reply only</reply>',
