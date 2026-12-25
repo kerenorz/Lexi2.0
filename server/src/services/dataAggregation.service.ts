@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { conversationsService } from './conversations.service';
 import { experimentsService } from './experiments.service';
+import { userMemoryService } from './userMemory.service';
 import { usersService } from './users.service';
 import { AgentsMode } from '../types';
 import { lastSegmentNumber, segmentForMessage } from './segments.service';
@@ -136,7 +137,49 @@ const messagesSheetCol = [
     { header: 'Phase Label', key: 'phaseLabel' },
     // Thread-control move. Blank on 'continue' turns and when the feature is off.
     { header: 'Move', key: 'move' },
+    // Quote Reply: what the participant quoted. Content holds only what they typed.
+    { header: 'Quoted Text', key: 'quote' },
+    // Image Upload: a count. The pictures themselves are too large for a cell and stay in the database.
+    { header: 'Pictures Attached', key: 'picturesAttached' },
+    // Stop Button, on the reply: Content is what the participant saw, Full Reply all that was written.
+    { header: 'Stopped by Participant', key: 'stoppedByUser' },
+    { header: 'Full Reply', key: 'fullContent' },
+    // Stop Button, on the participant's message: its reply was stopped before any of it showed.
+    { header: 'Reply Stopped Before Text', key: 'replyStoppedBeforeText' },
+    { header: 'Unshown Reply', key: 'unshownReply' },
 ];
+
+// User Memory and Auto Memory: one row per saved item, removed ones included.
+const memorySheetCol = [
+    { header: 'User', key: 'username' },
+    { header: 'Type', key: 'type' },
+    { header: 'Text', key: 'text' },
+    { header: 'Saved At', key: 'savedAt' },
+    { header: 'Saved in Conversation', key: 'conversationId' },
+    // Blank while the item is still in use.
+    { header: 'Removed At', key: 'removedAt' },
+    { header: 'Removed in Conversation', key: 'removedInConversationId' },
+];
+
+export const memoryRows = (memory: any): any[] => {
+    const rows = (items: any[] | undefined, type: string) =>
+        (items ?? []).map((item) => ({
+            type,
+            text: item.text,
+            savedAt: item.createdAt,
+            conversationId: item.conversationId,
+            removedAt: item.removedAt,
+            removedInConversationId: item.removedInConversationId,
+        }));
+    return [
+        ...rows(memory?.items, 'Instruction'),
+        ...rows(memory?.removedItems, 'Instruction'),
+        ...rows(memory?.facts, 'Fact'),
+        ...rows(memory?.removedFacts, 'Fact'),
+    ].sort((a, b) => new Date(a.savedAt).getTime() - new Date(b.savedAt).getTime());
+};
+
+const pictureCount = (message: any): number | undefined => message.images?.length || (message.image ? 1 : undefined);
 
 // Single-agent rows have no speaker fields, so fall back to the agent title or the role.
 export const messageSpeaker = (message: any, agentTitle: string): string =>
@@ -490,6 +533,7 @@ class DataAggregationService {
                     numberOfConversations: user.numberOfConversations,
                     user: userWithoutAgent,
                     conversations,
+                    memory: await userMemoryService.getForExport(String(user._id), experimentId),
                 });
             }
 
@@ -518,9 +562,10 @@ class DataAggregationService {
     // The caller's pilot runs, in getExperimentData's shape. Kept out of the participant export
     // so test runs never count as participants. One synthetic group holding the caller.
     getPilotData = async (experimentId: string, ownerUserId: string) => {
-        const [conversations, experiment] = await Promise.all([
+        const [conversations, experiment, memory] = await Promise.all([
             conversationsService.getPilotConversations(experimentId, ownerUserId),
             experimentsService.getExperiment(experimentId),
+            userMemoryService.getForExport(String(ownerUserId), experimentId),
         ]);
 
         const condition = (conversations[0]?.metadata?.agents?.[0] ?? conversations[0]?.metadata?.agent) || {};
@@ -539,6 +584,7 @@ class DataAggregationService {
                                   numberOfConversations: conversations.length,
                                   user: { _id: ownerUserId, username: 'PILOT (not a participant)' },
                                   conversations,
+                                  memory,
                               },
                           ],
                       },
@@ -687,6 +733,9 @@ class DataAggregationService {
         conversationsSheetCol.push({ header: 'Silent Rounds', key: 'silentRounds' });
 
         pushAgentPhaseColumns(agentsSheetCol, maxAuthoredPhases);
+
+        // Conversation History: the label shown in the participant's chat list.
+        conversationsSheetCol.push({ header: 'Title', key: 'title' });
 
         mainSheet.columns = mainSheetCol;
         agentsSheet.columns = agentsSheetCol;
@@ -907,6 +956,7 @@ class DataAggregationService {
                                 : undefined,
                         // 0 is a finding for groups. Blank for 1-1, where an empty reply offers Resend.
                         silentRounds: isGroupConv ? (conversation.metadata.silentRounds?.length ?? 0) : undefined,
+                        title: conversation.metadata.title ?? undefined,
                     };
 
                     if (conversation.metadata.preConversation) {
@@ -964,6 +1014,12 @@ class DataAggregationService {
                             phase: message.phaseIndex != null ? phaseNumber(message.phaseIndex) : undefined,
                             phaseLabel: message.phaseLabel ?? undefined,
                             move: message.move ?? undefined,
+                            quote: message.quote ?? undefined,
+                            picturesAttached: pictureCount(message),
+                            stoppedByUser: message.stoppedByUser ? 'Yes' : undefined,
+                            fullContent: message.fullContent ?? undefined,
+                            replyStoppedBeforeText: message.replyStoppedBeforeText ? 'Yes' : undefined,
+                            unshownReply: message.unshownReply ?? undefined,
                         });
                     });
                     console.log(agent.condition.cameraCaptureRate)
@@ -993,6 +1049,18 @@ class DataAggregationService {
             });
             agentRowIndex++;
         });
+
+        // Last, and only where something was remembered, so other studies' files keep their sheets.
+        const memories = experimentData.agents.flatMap((agent) =>
+            agent.data.flatMap((user) =>
+                memoryRows(user.memory).map((row) => ({ username: user.user.username, ...row })),
+            ),
+        );
+        if (memories.length) {
+            const memorySheet = workbook.addWorksheet('Memory');
+            memorySheet.columns = memorySheetCol;
+            memorySheet.addRows(memories);
+        }
 
         return workbook;
     };
