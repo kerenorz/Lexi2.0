@@ -38,6 +38,12 @@ const SENSITIVE_CHECK = [
     'Otherwise answer NO. If you are not sure, answer YES.',
 ].join('\n');
 
+// Why a reply came alone, for the server log. Never any text of the conversation.
+const alone = (reason: string): null => {
+    console.log(`[two versions] one reply shown: ${reason}`);
+    return null;
+};
+
 const countWords = (text: string): number => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
 export const chanceOf = (setting: unknown): number => {
@@ -52,6 +58,9 @@ export const isComparable = (text: string): boolean => {
     return words >= MIN_COMPARED_WORDS && words <= MAX_COMPARED_WORDS && !LINK.test(text);
 };
 
+const unfitReason = (text: string): string =>
+    LINK.test(text) ? 'has a link' : `has ${countWords(text)} words, not ${MIN_COMPARED_WORDS}-${MAX_COMPARED_WORDS}`;
+
 // Holds a streamed reply back while it may still turn out comparable, then lets it through.
 export class HeldReply {
     private held = '';
@@ -63,7 +72,10 @@ export class HeldReply {
         if (this.open) return this.forward(chunk);
         this.held += chunk;
         // The last word may still be growing, but one over the limit is over either way.
-        if (countWords(this.held) > MAX_COMPARED_WORDS || LINK.test(this.held)) await this.release();
+        if (countWords(this.held) > MAX_COMPARED_WORDS || LINK.test(this.held)) {
+            alone(LINK.test(this.held) ? 'first version has a link' : `first version is over ${MAX_COMPARED_WORDS} words`);
+            await this.release();
+        }
         return undefined;
     };
 
@@ -99,17 +111,24 @@ class ReplyComparisonService {
     ): Promise<boolean> => {
         try {
             const { meta, conversation, message, callerUserId, timeZone } = params;
+            const no = (reason: string): boolean => {
+                alone(reason);
+                return false;
+            };
             // Not in a survey block: its quotas and time are the study's.
             if (meta.mode === 'Group' || Array.isArray(meta.segments)) return false;
             if (String(meta.userId) !== String(callerUserId)) return false;
             const features = await experimentsService.getExperimentFeatures(String(meta.experimentId));
             if (!features?.twoVersions) return false;
+            // From here the option is on, so every refusal is logged.
             // Not the conversation's first message, nor one with a picture.
-            if (!conversation.some((m) => m.role === 'user')) return false;
-            if (message.image || message.images?.length) return false;
+            if (!conversation.some((m) => m.role === 'user')) return no('first message of the conversation');
+            if (message.image || message.images?.length) return no('the message has a picture');
             // Drawn before the reply is written, so replies not drawn are not held back.
-            if (Math.random() * 100 >= chanceOf(features.twoVersionsChance)) return false;
-            return (await this.shownToday(meta, now, timeZone)) < MAX_COMPARISONS_PER_DAY;
+            const chance = chanceOf(features.twoVersionsChance);
+            if (Math.random() * 100 >= chance) return no(`not drawn (chance ${chance}%)`);
+            if ((await this.shownToday(meta, now, timeZone)) >= MAX_COMPARISONS_PER_DAY) return no('already shown today');
+            return true;
         } catch (error: any) {
             console.warn(`[two versions] skipped: ${error?.message ?? error}`);
             return false;
@@ -127,7 +146,8 @@ class ReplyComparisonService {
         provider: LLMProvider;
     }): Promise<Comparison | null> => {
         const { reply, chatRequest, conversation, userText, apiKey, provider } = params;
-        if (!isComparable(reply)) return null;
+        if (!isComparable(reply)) return alone(`first version ${unfitReason(reply)}`);
+        const startedAt = Date.now();
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
             const timeout = new Promise<null>((resolve) => {
@@ -140,11 +160,13 @@ class ReplyComparisonService {
             // Losing to the timeout must not leave a rejection unhandled.
             both.catch(() => undefined);
             const result = await Promise.race([both, timeout]);
-            if (!result) return null;
+            if (!result) return alone(`no second version within ${SECOND_VERSION_TIMEOUT_MS / 1000}s`);
             const [second, sensitive] = result;
-            if (sensitive || !isComparable(second)) return null;
+            if (sensitive) return alone('the conversation was judged emotional or medical');
+            if (!isComparable(second)) return alone(`second version ${unfitReason(second)}`);
             const written = [reply, second].map((text) => stripCitationMarkers(text));
-            if (written[0].trim() === written[1].trim()) return null;
+            if (written[0].trim() === written[1].trim()) return alone('both versions are identical');
+            console.log(`[two versions] both shown, after ${Date.now() - startedAt}ms`);
             const firstWritten = Math.random() < 0.5 ? 0 : 1;
             return { versions: firstWritten === 0 ? written : [written[1], written[0]], firstWritten };
         } catch (error: any) {
