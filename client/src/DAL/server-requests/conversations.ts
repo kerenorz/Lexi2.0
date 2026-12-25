@@ -544,6 +544,17 @@ export const sendReplyFeedback = async (messageId: string, feedbackId: string, t
     await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/annotation/feedback`, { messageId, feedbackId, text });
 };
 
+// Two Versions of a Reply: the participant's choice (a position, or neither). Resolves to the text
+// that stays in the chat.
+export const chooseReplyVersion = async (messageId: string, choice: 0 | 1 | 'neither'): Promise<string> => {
+    const response = await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/comparison/choice`, { messageId, choice });
+    return response.data.content;
+};
+
+export const sendPreferredWording = async (messageId: string, text: string): Promise<void> => {
+    await axiosInstance.post(`/${ApiPaths.CONVERSATIONS_PATH}/comparison/rewrite`, { messageId, text });
+};
+
 // Fire-and-forget: actual render time per message. Failures are never shown to the participant.
 // Stop Button: the participant stopped the reply to their message after seeing `shownContent`.
 // Resolves to the saved reply as now stored (only the part shown), or null if none was saved.

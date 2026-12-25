@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { ConversationsModel } from '../models/ConversationsModel';
 import { MetadataConversationsModel } from '../models/MetadataConversationsModel';
 import { AppError } from '../utils/errors';
+import { DAY_MS, dayIn } from '../utils/participantDay';
 import { experimentsService } from './experiments.service';
 
 // "Ask Why After Like or Dislike" experiment feature. Marking a reply thumbs down asks what didn't
@@ -10,17 +11,6 @@ import { experimentsService } from './experiments.service';
 // The model never sees any of it.
 
 export const MAX_FEEDBACK_CHARS = 4000;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// The calendar day in the participant's zone (UTC when unknown), e.g. "2026-12-25".
-const dayIn = (at: Date, timeZone?: string): string =>
-    new Intl.DateTimeFormat('en-CA', {
-        timeZone: timeZone ?? 'UTC',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).format(at);
 
 class ReplyFeedbackService {
     // After a reply was marked: logs and returns the question to show, or null for none.

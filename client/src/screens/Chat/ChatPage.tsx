@@ -20,7 +20,7 @@ import { useNavigate } from 'react-router-dom';
 import { getExperimentCoversationForms, getExperimentFeatures } from '../../DAL/server-requests/experiments';
 import { ConversationForm } from '../../components/forms/conversation-form/ConversationForm';
 //import { useExperimentId } from '../../hooks/useExperimentId';
-import { UserAnnotation } from '../../models/AppModels';
+import { MessageType, UserAnnotation } from '../../models/AppModels';
 import { MainContainer, MessageListContainer, SectionContainer, SectionInnerContainer } from './ChatPage.s';
 import MessageList from './components/MessageList';
 import QuoteSelectionButton from './components/QuoteSelectionButton';
@@ -269,6 +269,11 @@ const ChatPage: React.FC<ChatPageProps> = ({
         setIsSurveyOpen(false);
     };
 
+    const handleUpdateReply = (messageId: string, change: Partial<MessageType>) =>
+        setMessages((prevMessages) =>
+            prevMessages.map((message) => (message._id === messageId ? { ...message, ...change } : message)),
+        );
+
     // Resolves to the id of the follow-up question to show under the reply, or null.
     const handleUpdateUserAnnotation = async (messageId: string, userAnnotation: UserAnnotation) => {
         try {
@@ -382,6 +387,7 @@ const ChatPage: React.FC<ChatPageProps> = ({
                                 size={messageFontSize}
                                 handleUpdateUserAnnotation={handleUpdateUserAnnotation}
                                 experimentHasUserAnnotation={experimentFeatures?.userAnnotation}
+                                onUpdateReply={handleUpdateReply}
                                 speakerColors={isGroup ? speakerColors : undefined}
                                 typingColors={typingColors}
                                 typingIndicatorDelayMs={isGroup ? 0 : 500}

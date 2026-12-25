@@ -32,6 +32,10 @@ export interface MessageType {
     images?: string[];
     // Quote Reply, user messages only: the part of a reply the participant quoted.
     quote?: string;
+    // Two Versions of a Reply: both, until the participant chooses or writes on.
+    comparison?: { versions: string[] };
+    // Client-only: neither version was preferred, so ask how they would have liked it.
+    askRewrite?: boolean;
 }
 
 export interface AudioType {
@@ -327,6 +331,8 @@ export interface ExperimentFeatures {
     userAnnotation: boolean;
     // With userAnnotation: a thumbs up or down opens a question asking what worked or didn't.
     askWhy?: boolean;
+    // Now and then a 1-1 reply comes in two versions and the participant says which they prefer.
+    twoVersions?: boolean;
     streamMessage: boolean;
     // Streamed reveal rate (a word = 5 characters). Absent: use DEFAULT_STREAM_WPM.
     streamWordsPerMinute?: number;

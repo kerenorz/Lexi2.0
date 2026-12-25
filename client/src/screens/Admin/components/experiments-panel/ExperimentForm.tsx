@@ -502,6 +502,23 @@ const ExperimentForm = ({
             </Box>
             <Box style={{ width: '100%' }}>
                 <Controller
+                    name="experimentFeatures.twoVersions"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Two Versions of a Reply</span>
+                                    <FieldInfo text="At most once a day per participant, the model answers the same message twice, with no instruction on how to differ, and the participant sees both together in random order. They pick 'I prefer this one' or 'Neither', and after 'Neither' may write how they would have liked it. If they just keep chatting, the version shown first stays. Only replies of 40 to 80 words without links; never on a conversation's first message, a message with a picture, or a conversation the model judges emotional or medical (when unsure, it isn't shown). That reply takes a few seconds longer and costs two more short model calls. Both versions, the choice and the text are saved and exported. Single and A/B conversations; not with Human Deception, splitting or survey blocks." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
                     name="experimentFeatures.imageUpload"
                     control={control}
                     render={({ field }) => (
