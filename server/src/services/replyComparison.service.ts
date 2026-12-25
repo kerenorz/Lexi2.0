@@ -15,6 +15,9 @@ import { createChatCompletion } from './llmProviders.service';
 // HeldReply), so other replies are hardly delayed.
 
 export const MAX_COMPARISONS_PER_DAY = 1;
+// The chance, in percent, at each reply until the day's comparison is shown, so participants can't
+// tell when it comes. The researcher can change it per experiment.
+export const DEFAULT_TWO_VERSIONS_CHANCE = 33;
 // About 3 to 5 lines. Both versions must fit.
 export const MIN_COMPARED_WORDS = 40;
 export const MAX_COMPARED_WORDS = 80;
@@ -36,6 +39,11 @@ const SENSITIVE_CHECK = [
 ].join('\n');
 
 const countWords = (text: string): number => (text.trim() ? text.trim().split(/\s+/).length : 0);
+
+export const chanceOf = (setting: unknown): number => {
+    const chance = Number(setting);
+    return Number.isFinite(chance) && chance > 0 ? Math.min(100, chance) : DEFAULT_TWO_VERSIONS_CHANCE;
+};
 
 // A reply that can be compared: the right length, and no links (with those, versions may differ in
 // information rather than in how they are written).
@@ -99,6 +107,8 @@ class ReplyComparisonService {
             // Not the conversation's first message, nor one with a picture.
             if (!conversation.some((m) => m.role === 'user')) return false;
             if (message.image || message.images?.length) return false;
+            // Drawn before the reply is written, so replies not drawn are not held back.
+            if (Math.random() * 100 >= chanceOf(features.twoVersionsChance)) return false;
             return (await this.shownToday(meta, now, timeZone)) < MAX_COMPARISONS_PER_DAY;
         } catch (error: any) {
             console.warn(`[two versions] skipped: ${error?.message ?? error}`);

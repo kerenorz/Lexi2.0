@@ -1,5 +1,6 @@
 import {
     DEFAULT_STREAM_WPM,
+    DEFAULT_TWO_VERSIONS_CHANCE,
     MAX_MOVE_CHANCE,
     MAX_MOVE_CHANCE_SUM,
     MAX_STREAM_WPM,
@@ -158,6 +159,7 @@ const ExperimentForm = ({
 
     const streamMessageOn = watch('experimentFeatures.streamMessage');
     const userAnnotationOn = watch('experimentFeatures.userAnnotation');
+    const twoVersionsOn = watch('experimentFeatures.twoVersions');
     const streamWpm = watch('experimentFeatures.streamWordsPerMinute');
 
     // Slow speeds lock the participant's input for minutes, so show the estimate.
@@ -201,12 +203,18 @@ const ExperimentForm = ({
     const handleSave = async (data) => {
         setIsSaveLoading(true);
         try {
-            // Clamp the reveal rate; the input can hold blank or out-of-range values.
+            // Clamp the number settings; the inputs can hold blank or out-of-range values.
             if (data.experimentFeatures) {
                 const wpm = Number(data.experimentFeatures.streamWordsPerMinute);
                 data.experimentFeatures.streamWordsPerMinute = Number.isFinite(wpm)
                     ? Math.min(MAX_STREAM_WPM, Math.max(MIN_STREAM_WPM, Math.round(wpm)))
                     : DEFAULT_STREAM_WPM;
+                // Blank counts as 0, and 0 would mean never: both go back to the default.
+                const chance = Number(data.experimentFeatures.twoVersionsChance);
+                data.experimentFeatures.twoVersionsChance =
+                    Number.isFinite(chance) && chance > 0
+                        ? Math.min(100, Math.max(1, Math.round(chance)))
+                        : DEFAULT_TWO_VERSIONS_CHANCE;
             }
             if (data.agentsMode === AgentsModes.SINGLE) {
                 data.abAgents = null;
@@ -510,12 +518,35 @@ const ExperimentForm = ({
                             label={
                                 <>
                                     <span>Two Versions of a Reply</span>
-                                    <FieldInfo text="At most once a day per participant, the model answers the same message twice, with no instruction on how to differ, and the participant sees both together in random order. They pick 'I prefer this one' or 'Neither', and after 'Neither' may write how they would have liked it. If they just keep chatting, the version shown first stays. Only replies of 40 to 80 words without links; never on a conversation's first message, a message with a picture, or a conversation the model judges emotional or medical (when unsure, it isn't shown). That reply takes a few seconds longer and costs two more short model calls. Both versions, the choice and the text are saved and exported. Single and A/B conversations; not with Human Deception, splitting or survey blocks." />
+                                    <FieldInfo text="At a random reply, at most once a day per participant, the model answers the same message twice, with no instruction on how to differ, and the participant sees both together in random order. They pick 'I prefer this one' or 'Neither', and after 'Neither' may write how they would have liked it. If they just keep chatting, the version shown first stays. Only replies of 40 to 80 words without links; never on a conversation's first message, a message with a picture, or a conversation the model judges emotional or medical (when unsure, it isn't shown). That reply takes a few seconds longer and costs two more short model calls. Both versions, the choice and the text are saved and exported. Single and A/B conversations; not with Human Deception, splitting or survey blocks." />
                                 </>
                             }
                         />
                     )}
                 />
+                {twoVersionsOn && (
+                    <Box style={{ marginTop: '8px', marginBottom: '8px', marginLeft: '32px' }}>
+                        <Controller
+                            name="experimentFeatures.twoVersionsChance"
+                            control={control}
+                            render={({ field }) => (
+                                <TextField
+                                    {...field}
+                                    value={field.value ?? DEFAULT_TWO_VERSIONS_CHANCE}
+                                    onChange={(e) =>
+                                        field.onChange(e.target.value === '' ? '' : Number(e.target.value))
+                                    }
+                                    type="number"
+                                    size="small"
+                                    label="Chance at each reply (%)"
+                                    inputProps={{ min: 1, max: 100, step: 1 }}
+                                    style={{ width: '220px' }}
+                                />
+                            )}
+                        />
+                        <FieldInfo text="At each reply that fits, how likely it is to come in two versions, until it has happened once that day. 33 is about one in three. A lower chance is harder to predict but gives fewer comparisons. Set 100 to test it: the first reply that fits comes in two versions." />
+                    </Box>
+                )}
             </Box>
             <Box style={{ width: '100%' }}>
                 <Controller
