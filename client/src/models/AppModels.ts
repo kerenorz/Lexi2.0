@@ -376,6 +376,7 @@ export interface NewUserInfoType {
     // Survey participant id, only inside a survey iframe. Joins the survey export to Lexi's.
     externalPid?: string;
     username: string;
+    password?: string;
     age: number | string;
     gender: string;
     biologicalSex: string;

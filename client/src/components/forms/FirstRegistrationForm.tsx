@@ -1,6 +1,10 @@
 import { validateUserName } from '@DAL/server-requests/users';
-import { Box, Grid, MenuItem, TextField } from '@mui/material';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import { Box, Grid, IconButton, InputAdornment, MenuItem, TextField } from '@mui/material';
 import { getFormErrorMessage } from '@utils/commonFunctions';
+import { MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH } from '@utils/password';
+import { useState } from 'react';
 import {
     FieldErrors,
     FieldValues,
@@ -33,6 +37,7 @@ interface FirstRegisterFormProps {
     setValue: UseFormSetValue<FieldValues>;
     onSubmit: (data) => void;
     buttonLabel: string;
+    askPassword: boolean;
 }
 
 export const FirstRegisterForm: React.FC<FirstRegisterFormProps> = ({
@@ -45,7 +50,10 @@ export const FirstRegisterForm: React.FC<FirstRegisterFormProps> = ({
     handleSubmit,
     onSubmit,
     setValue,
+    askPassword,
 }) => {
+    const [showPassword, setShowPassword] = useState(false);
+
     const handleContinue = async (data: NewUserInfoType) => {
         try {
             const username = getValues('username');
@@ -73,8 +81,49 @@ export const FirstRegisterForm: React.FC<FirstRegisterFormProps> = ({
                         {...register('username', { required: 'Please fill necessary field' })}
                         label="User Name"
                         id="username"
+                        autoComplete="username"
                     />
                 </Grid>
+                {askPassword && (
+                    <Grid item xs={12}>
+                        <TextField
+                            size="small"
+                            error={Boolean(errors.password)}
+                            helperText={
+                                getFormErrorMessage(errors.password) || `At least ${MIN_PASSWORD_LENGTH} characters`
+                            }
+                            required
+                            fullWidth
+                            {...register('password', {
+                                required: 'Please fill necessary field',
+                                minLength: {
+                                    value: MIN_PASSWORD_LENGTH,
+                                    message: `At least ${MIN_PASSWORD_LENGTH} characters`,
+                                },
+                                validate: (value) =>
+                                    new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES ||
+                                    'This password is too long',
+                            })}
+                            label="Password"
+                            id="password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            InputProps={{
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        <IconButton
+                                            edge="end"
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                            onClick={() => setShowPassword((shown) => !shown)}
+                                        >
+                                            {showPassword ? <VisibilityOff /> : <Visibility />}
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            }}
+                        />
+                    </Grid>
+                )}
                 
                 {/*
                 <Grid item xs={6}>

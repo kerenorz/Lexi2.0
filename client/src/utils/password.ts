@@ -1,5 +1,7 @@
 // Client mirror of the server's password rules (users.service assertNewPassword). Keep in step.
 export const MIN_PASSWORD_LENGTH = 8;
+// Bytes, not characters: a Hebrew letter takes two.
+export const MAX_PASSWORD_BYTES = 72;
 
 // Same sentence as the server's 403 for shared accounts.
 export const PASSWORD_LOCKED_MESSAGE = "This account's password can only be changed by an administrator.";

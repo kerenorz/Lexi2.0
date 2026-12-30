@@ -14,6 +14,7 @@ export type ErrorReason =
     | 'TTS_PROVIDER_ERROR'
     | 'PARTICIPANTS_LIMIT_REACHED'
     | 'INVALID_CREDENTIALS'
+    | 'TOO_MANY_LOGIN_ATTEMPTS'
     // Non-string login fields (e.g. a `{ $regex }` operator object). A malformed request, not a 401.
     | 'INVALID_CREDENTIALS_FORMAT'
     | 'INVALID_EXPERIMENT_ID'
