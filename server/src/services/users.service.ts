@@ -11,6 +11,7 @@ import { AgentsMode, IAgent, IUser } from '../types';
 import { IUserResources } from '../types/users.type';
 import { experimentsService } from './experiments.service';
 import { AppError } from '../utils/errors';
+import { issuedLoginsReady, issuedPassword, issuedUsername, tidyIssuedUsername } from '../utils/issuedLogin';
 import { clearWrongPasswords, isLoginPaused, noteWrongPassword } from '../utils/loginAttempts';
 import {
     BCRYPT_COST,
@@ -263,12 +264,75 @@ class UsersService {
     // For the segment entry route, which authenticates by pid rather than password.
     issueToken = (userId: string): string => jwt.sign({ id: userId }, process.env.JWT_SECRET_KEY);
 
+    // The login of a participant recruited elsewhere, made on the first request and the same one
+    // afterwards. Usernames go in order: P001, P002, ...
+    getIssuedLogin = async (
+        experimentId: unknown,
+        externalPid: unknown,
+    ): Promise<{ username: string; password: string | null }> => {
+        if (!issuedLoginsReady()) {
+            throw new AppError('Participant logins are not set up on this server.', 503, 'ISSUED_LOGINS_OFF');
+        }
+        if (typeof experimentId !== 'string' || !/^[a-f0-9]{24}$/i.test(experimentId)) {
+            throw new AppError('A valid experiment id is required.', 400, 'INVALID_EXPERIMENT_ID');
+        }
+        if (typeof externalPid !== 'string' || !/^[A-Za-z0-9]{8,64}$/.test(externalPid)) {
+            throw new AppError('A valid participant id is required.', 400, 'MISSING_EXTERNAL_PID');
+        }
+
+        const password = issuedPassword(experimentId, externalPid);
+        const user = await this.findOrCreateIssued(experimentId, externalPid, password);
+        // Null when it was changed since (or the secret was): the old one must not be shown.
+        const isCurrent = Boolean(user.password) && (await bcrypt.compare(password, user.password));
+        return { username: user.username, password: isCurrent ? password : null };
+    };
+
+    private findOrCreateIssued = async (experimentId: string, externalPid: string, password: string): Promise<IUser> => {
+        const existing = await this.getUserByExternalPid(experimentId, externalPid);
+        if (existing) return existing;
+
+        const experiment = await experimentsService.getExperiment(experimentId);
+        if (!experiment) throw new AppError('There is no such experiment.', 404, 'INVALID_EXPERIMENT_ID');
+        if (!experiment.isActive) throw new AppError('This study is not open.', 403, 'EXPERIMENT_INACTIVE');
+
+        const hash = await bcrypt.hash(password, BCRYPT_COST);
+        let number = (await UsersModel.countDocuments({ experimentId, issuedLogin: true })) + 1;
+        for (let attempt = 0; attempt < 50; attempt++, number++) {
+            try {
+                return await this.provisionParticipant(experimentId, {
+                    username: issuedUsername(number),
+                    password: hash,
+                    externalPid,
+                    issuedLogin: true,
+                });
+            } catch (error) {
+                if ((error as { code?: number })?.code !== 11000) throw error;
+                // Asked twice at once: the other request has just made this participant.
+                const created = await this.getUserByExternalPid(experimentId, externalPid);
+                if (created) return created;
+                // Otherwise the name is taken: try the next number.
+            }
+        }
+        throw new AppError('Could not create the participant. Please try again.', 500, 'UNEXPECTED');
+    };
+
+    private getIssuedUserByName = async (username: string, experimentId?: string): Promise<IUser | null> =>
+        experimentId
+            ? ((await UsersModel.findOne({
+                  username: tidyIssuedUsername(username),
+                  experimentId,
+                  issuedLogin: true,
+              }).lean()) as unknown as IUser | null)
+            : null;
+
     login = async (
         username: string,
         experimentId?: string,
         userPassword?: string,
     ): Promise<{ user: Partial<IUser>; token?: string }> => {
-        const user: IUser = await this.getUserByName(username, experimentId);
+        const user: IUser =
+            (await this.getUserByName(username, experimentId)) ||
+            (await this.getIssuedUserByName(username, experimentId));
 
         if (!user) {
             throw new AppError('Invalid User Name', 401, 'INVALID_CREDENTIALS');

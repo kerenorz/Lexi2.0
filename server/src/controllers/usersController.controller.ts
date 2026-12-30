@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { usersService } from '../services/users.service';
 import { requestHandler, sendErrorResponse } from '../utils/requestHandler';
-import { authCookieOptions, authCookieClearOptions } from '../utils/cookieOptions';
+import { authCookieOptions, authCookieClearOptions, issuedLoginCookieOptions } from '../utils/cookieOptions';
+import { isLoginSecret } from '../utils/issuedLogin';
 import { isKnownModel } from '../constants/modelCatalogue';
 import { AppError, httpStatusOf, isAppError } from '../utils/errors';
 
@@ -46,9 +47,20 @@ class UsersController {
         const { token, user } = await usersService.login(username, experimentId, userPassword);
 
         if (token) {
-            res.cookie('token', token, authCookieOptions);
+            res.cookie('token', token, user.issuedLogin ? issuedLoginCookieOptions : authCookieOptions);
         }
         res.status(200).send({ token, user });
+    });
+
+    // Server to server: the questionnaire site asks, never a browser.
+    getIssuedLogin = requestHandler(async (req: Request, res: Response) => {
+        const [scheme, given] = (req.headers.authorization || '').split(' ');
+        if (scheme !== 'Bearer' || !isLoginSecret(given)) {
+            throw new AppError('Not allowed.', 403, 'INSUFFICIENT_PERMISSIONS');
+        }
+        const { experimentId, externalPid } = req.body;
+        res.set('Cache-Control', 'no-store');
+        res.status(200).send(await usersService.getIssuedLogin(experimentId, externalPid));
     });
 
     getActiveUser = requestHandler(async (req: Request, res: Response) => {
@@ -59,7 +71,7 @@ class UsersController {
         const { token } = req.cookies;
         const { user, newToken } = await usersService.getActiveUser(token);
 
-        res.cookie('token', newToken, authCookieOptions);
+        res.cookie('token', newToken, user.issuedLogin ? issuedLoginCookieOptions : authCookieOptions);
         res.status(200).send(user);
     });
 

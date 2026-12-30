@@ -52,4 +52,6 @@ export interface IUser {
     // Both credential and join key: bound on first use, later blocks must match. Safe only
     // because it is long and random. Absent for users registered through Lexi's own form.
     externalPid?: string;
+    // Lexi made this participant's username and password (utils/issuedLogin).
+    issuedLogin?: boolean;
 }

@@ -41,6 +41,8 @@ export const userSchema = new Schema<IUser>(
         passwordLocked: { type: Boolean, required: false },
         // Survey participant id, for participants created via the segment entry route.
         externalPid: { type: String, required: false },
+        // Lexi made this participant's username and password (utils/issuedLogin).
+        issuedLogin: { type: Boolean, required: false },
     },
     { versionKey: false },
 );
