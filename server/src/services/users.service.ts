@@ -265,6 +265,10 @@ class UsersService {
         } = user;
         // A survey-embedded participant is let in by the survey and has no login to protect.
         if (!externalPid) assertNewPassword(password);
+        const features = await experimentsService.getExperimentFeatures(experimentId);
+        if (features?.signInOnly) {
+            throw new AppError('This study has no sign-up. Please use the login you received.', 403, 'SIGN_UP_CLOSED');
+        }
         const savedUser = await this.provisionParticipant(experimentId, {
             username,
             age,

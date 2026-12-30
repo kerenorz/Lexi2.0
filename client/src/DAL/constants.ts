@@ -164,6 +164,7 @@ export const defaultExperiment = {
         conversationHistory: false,
         openStraightToChat: false,
         hideFinishButton: false,
+        signInOnly: false,
         userMemory: false,
         enterAddsLineOnPhones: false,
         chatAppLook: false,

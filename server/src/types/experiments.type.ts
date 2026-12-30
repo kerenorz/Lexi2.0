@@ -129,6 +129,8 @@ export interface ExperimentFeatures {
     openStraightToChat?: boolean;
     // Participants don't see the Finish button (so the post-conversation form never opens).
     hideFinishButton?: boolean;
+    // Participants get their username and password from the research team: a sign-in page, no sign-up.
+    signInOnly?: boolean;
     // Participants' standing instructions ("don't say X", "keep it short") are saved and applied in all their conversations.
     userMemory?: boolean;
     // On phones and tablets, Enter starts a new line in the message box (client-side only).

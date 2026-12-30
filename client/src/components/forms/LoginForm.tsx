@@ -14,12 +14,14 @@ import { FormButton, NoteText } from './CommonFormStyles.s';
 interface LoginFormProps {
     isAdminPage: boolean;
     experimentId: string;
+    // The participants received a username and a password: ask for both at once.
+    signInOnly?: boolean;
 }
 
-export const LoginForm: React.FC<LoginFormProps> = ({ isAdminPage, experimentId }) => {
+export const LoginForm: React.FC<LoginFormProps> = ({ isAdminPage, experimentId, signInOnly = false }) => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
-    const [needsPassword, setNeedsPassword] = useState(false);
+    const [needsPassword, setNeedsPassword] = useState(signInOnly);
     const {
         register,
         handleSubmit,
@@ -46,7 +48,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ isAdminPage, experimentId 
                     type: 'manual',
                     message: `User name ${
                         needsPassword || isAdminPage ? 'or Password are' : 'is'
-                    } Invalid, Try again or Sign Up`,
+                    } Invalid, Try again${signInOnly ? '' : ' or Sign Up'}`,
                 });
             } else {
                 const { message } = extractError(error, 'Something went wrong, please try again later');
@@ -60,7 +62,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ isAdminPage, experimentId 
             <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate padding={2}>
                 <Grid container spacing={2}>
                     <Grid item xs={12}>
-                        {!isAdminPage && <NoteText>Please use the same username you signed up with.</NoteText>}
+                        {!isAdminPage && (
+                            <NoteText>
+                                {signInOnly
+                                    ? 'Please use the username and password you received.'
+                                    : 'Please use the same username you signed up with.'}
+                            </NoteText>
+                        )}
                         <TextField
                             error={Boolean(errors.username)}
                             helperText={getFormErrorMessage(errors.username)}
