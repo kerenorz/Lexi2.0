@@ -749,6 +749,23 @@ const ExperimentForm = ({
             </Box>
             <Box style={{ width: '100%' }}>
                 <Controller
+                    name="experimentFeatures.signInOnly"
+                    control={control}
+                    render={({ field }) => (
+                        <FormControlLabel
+                            control={<Checkbox {...field} checked={!!field.value} />}
+                            label={
+                                <>
+                                    <span>Sign In Only</span>
+                                    <FieldInfo text="Participants see a sign-in page with a username and a password, and can't sign up. For studies where they receive their login, for example at the end of the opening questionnaire. Leave this off if participants should register by themselves." />
+                                </>
+                            }
+                        />
+                    )}
+                />
+            </Box>
+            <Box style={{ width: '100%' }}>
+                <Controller
                     name="experimentFeatures.userMemory"
                     control={control}
                     render={({ field }) => (
