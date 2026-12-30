@@ -1,0 +1,54 @@
+# Builds the Android app (client/ANDROID.md) without Android Studio. Runs when this branch is
+# pushed. The APK is under "Artifacts" on the run's page, for 90 days.
+#
+# For another study: change LEXI_APP_URL to its Share link and push to build-android-app.
+# Every run signs with a new debug key, so a phone with an older build has to remove it first.
+name: Android app
+
+on:
+  push:
+    branches: [build-android-app]
+
+permissions:
+  contents: read
+
+env:
+  LEXI_APP_URL: https://keren-lexi.onrender.com/e/6b34d3522a53102343a23b0b
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Point the app at the study
+        # The app shows the live site; the local page only has to exist.
+        run: |
+          mkdir -p build
+          echo '<!doctype html><title>Lexi</title><p>Lexi needs an internet connection.</p>' > build/index.html
+          npx cap sync android
+      - name: Build
+        working-directory: client/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Check the address inside the app
+        run: |
+          mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/lexi.apk
+          unzip -p out/lexi.apk assets/capacitor.config.json | grep -F "\"$LEXI_APP_URL\""
+          sha256sum out/lexi.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lexi-android-app
+          path: client/out/lexi.apk
+          if-no-files-found: error
