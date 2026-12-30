@@ -118,6 +118,20 @@ export const setResearcherPassword = async (
     return response.data;
 };
 
+// The experiment's owner or an admin. Resolves to the participant's exact username.
+export const setParticipantPassword = async (
+    experimentId: string,
+    username: string,
+    newPassword: string,
+): Promise<string> => {
+    const response = await axiosInstance.patch(`/${ApiPaths.USERS_PATH}/participant/password`, {
+        experimentId,
+        username,
+        newPassword,
+    });
+    return response.data.username;
+};
+
 export const getResearcherResources = async (userId: string): Promise<UserResourcesType> => {
     try {
         const response = await axiosInstance.get(`/${ApiPaths.USERS_PATH}/researcher/${userId}/resources`);

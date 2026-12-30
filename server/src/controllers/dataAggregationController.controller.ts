@@ -9,7 +9,7 @@ import { AppError } from '../utils/errors';
  * ids are public (participant URLs). 404, not 403, so ids can't be probed.
  * Not used for getPilotExcel, which is scoped to req.user._id and may pilot others' studies.
  */
-const assertOwnsExperiment = async (req: Request, experimentId: string): Promise<void> => {
+export const assertOwnsExperiment = async (req: Request, experimentId: string): Promise<void> => {
     if (typeof experimentId !== 'string' || !experimentId) {
         throw new AppError('Missing experiment id', 400, 'INVALID_EXPERIMENT_ID');
     }

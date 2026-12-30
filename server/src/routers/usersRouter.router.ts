@@ -18,6 +18,13 @@ export const usersRouter = () => {
     // Change own password. Accounts with `passwordLocked` are refused in the service.
     router.patch('/me/password', authenticate, requireRole('admin', 'user'), usersController.changeOwnPassword);
 
+    router.patch(
+        '/participant/password',
+        authenticate,
+        requireRole('admin', 'user'),
+        usersController.setParticipantPassword,
+    );
+
     // Admin-only routes (researcher management)
     router.post('/create-researcher', authenticate, requireRole('admin'), usersController.createResearcherUser);
     router.get('/researchers', authenticate, requireRole('admin'), usersController.getResearcherUsers);

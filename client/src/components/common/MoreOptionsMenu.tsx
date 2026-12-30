@@ -1,6 +1,7 @@
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import IntegrationInstructionsOutlinedIcon from '@mui/icons-material/IntegrationInstructionsOutlined';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
@@ -91,6 +92,17 @@ export const MoreOptionsMenu = ({
                 <ListItemText>Qualtrics Embed Kit</ListItemText>
             </MenuItem>
         )}
+        <MenuItem
+            onClick={() => {
+                onMenuClose();
+                handleMenuAction('participantPassword');
+            }}
+        >
+            <ListItemIcon>
+                <KeyOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>Reset Participant Password</ListItemText>
+        </MenuItem>
         <MenuItem
             onClick={() => {
                 onMenuClose();

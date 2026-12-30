@@ -34,6 +34,7 @@ import {
 import { useAppSelector } from '@DAL/redux/store';
 import { ExperimentType } from '../../../../../models/AppModels';
 import { getExperimentUrl } from '../../../../../utils/commonFunctions';
+import { ParticipantPasswordDialog } from '../ParticipantPasswordDialog';
 import { ExperimentRow } from '../experiment-row/ExperimentRow';
 import { filterByText, groupByOwner, ownerColor, sortItems } from '../../shared/listSortGroup';
 import { ColumnTitle, ListBox, TablePaper } from './ExperimentsList.s';
@@ -58,6 +59,7 @@ const ExperimentsList = ({
     const showUsers = activeUser?.role === 'admin';
     const [openShareDialog, setOpenShareDialog] = useState(false);
     const [shareLink, setShareLink] = useState('');
+    const [passwordExperiment, setPasswordExperiment] = useState<ExperimentType | null>(null);
     const handleMenuAction = async (action: string, row: ExperimentType) => {
         if (action === 'edit') {
             setEditExperiment(row);
@@ -109,6 +111,8 @@ const ExperimentsList = ({
         } else if (action === 'share') {
             setShareLink(getExperimentUrl(row._id));
             setOpenShareDialog(true);
+        } else if (action === 'participantPassword') {
+            setPasswordExperiment(row);
         } else if (action === 'delete') {
             setEditExperiment(row);
             setOpenDeleteExpDialog(true);
@@ -247,6 +251,13 @@ const ExperimentsList = ({
                     </Table>
                 </TableContainer>
             </TablePaper>
+            {passwordExperiment && (
+                <ParticipantPasswordDialog
+                    experimentId={passwordExperiment._id}
+                    experimentTitle={passwordExperiment.title}
+                    onClose={() => setPasswordExperiment(null)}
+                />
+            )}
             <Dialog open={openShareDialog} onClose={() => setOpenShareDialog(false)}>
                 <DialogContent>
                     <Typography variant="body1" color="textPrimary" gutterBottom>
