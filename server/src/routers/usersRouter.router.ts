@@ -8,6 +8,7 @@ export const usersRouter = () => {
     // Public routes
     router.post('/create', usersController.createUser);
     router.post('/login', usersController.login);
+    router.post('/issued-login', usersController.getIssuedLogin);
     router.post('/logout', usersController.logout);
     router.get('/user', usersController.getActiveUser);
     router.get('/validate', usersController.validateUserName);

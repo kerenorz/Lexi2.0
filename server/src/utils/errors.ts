@@ -15,6 +15,8 @@ export type ErrorReason =
     | 'PARTICIPANTS_LIMIT_REACHED'
     | 'INVALID_CREDENTIALS'
     | 'TOO_MANY_LOGIN_ATTEMPTS'
+    // Making logins for participants recruited elsewhere is not set up on this server.
+    | 'ISSUED_LOGINS_OFF'
     // Non-string login fields (e.g. a `{ $regex }` operator object). A malformed request, not a 401.
     | 'INVALID_CREDENTIALS_FORMAT'
     | 'INVALID_EXPERIMENT_ID'

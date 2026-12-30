@@ -11,6 +11,12 @@ export const authCookieOptions: CookieOptions = {
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
 };
 
+// Participants with an issued login type it once on each device, so it must outlast the study.
+export const issuedLoginCookieOptions: CookieOptions = {
+    ...authCookieOptions,
+    maxAge: 60 * 24 * 60 * 60 * 1000, // 60 days, renewed on every visit
+};
+
 // clearCookie() must match the set options, or the browser ignores the clear.
 export const authCookieClearOptions: CookieOptions = {
     httpOnly: true,
