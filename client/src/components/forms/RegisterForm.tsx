@@ -116,6 +116,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
                         experimentId={experimentId}
                         register={register}
                         errors={errors}
+                        askPassword={!externalPid}
                         onSubmit={handleFirstRegistrationSubmit}
                         buttonLabel={!form && !form?.termsOfConditions ? 'Sign Up' : 'Continue'}
                     />

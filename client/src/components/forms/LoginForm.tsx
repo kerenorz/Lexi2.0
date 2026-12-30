@@ -31,7 +31,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ isAdminPage, experimentId 
         try {
             const { token, user } = await login(data.username, data.password, experimentId);
 
-            if ((user.role === 'admin' || user.role === 'user') && !token) {
+            // No token: the name is right and this account has a password.
+            if (!token) {
                 setNeedsPassword(true);
             } else if (user) {
                 dispatch(setActiveUser(user));

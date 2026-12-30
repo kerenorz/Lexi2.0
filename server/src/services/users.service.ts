@@ -11,6 +11,7 @@ import { AgentsMode, IAgent, IUser } from '../types';
 import { IUserResources } from '../types/users.type';
 import { experimentsService } from './experiments.service';
 import { AppError } from '../utils/errors';
+import { clearWrongPasswords, isLoginPaused, noteWrongPassword } from '../utils/loginAttempts';
 import {
     BCRYPT_COST,
     MAX_PASSWORD_BYTES,
@@ -236,7 +237,10 @@ class UsersService {
             nativeEnglishSpeaker,
             // The host survey's participant id, only when embedded. The join key between exports.
             externalPid,
+            password,
         } = user;
+        // A survey-embedded participant is let in by the survey and has no login to protect.
+        if (!externalPid) assertNewPassword(password);
         const savedUser = await this.provisionParticipant(experimentId, {
             username,
             age,
@@ -245,7 +249,7 @@ class UsersService {
             maritalStatus,
             childrenNumber,
             nativeEnglishSpeaker,
-            ...(externalPid ? { externalPid } : {}),
+            ...(externalPid ? { externalPid } : { password: await bcrypt.hash(password, BCRYPT_COST) }),
         });
 
         const token = jwt.sign({ id: savedUser._id }, process.env.JWT_SECRET_KEY);
@@ -263,7 +267,7 @@ class UsersService {
         username: string,
         experimentId?: string,
         userPassword?: string,
-    ): Promise<{ user: IUser; token?: string }> => {
+    ): Promise<{ user: Partial<IUser>; token?: string }> => {
         const user: IUser = await this.getUserByName(username, experimentId);
 
         if (!user) {
@@ -283,6 +287,26 @@ class UsersService {
             if (!passwordIsValid) {
                 throw new AppError('Invalid Password', 401, 'INVALID_CREDENTIALS');
             }
+        }
+
+        // Participants who signed up before passwords were added have none, and enter by name alone.
+        if (!isPrivilegedUser && user.password) {
+            // Only the name and role: whoever is asking has not proved anything yet.
+            if (!userPassword) return { user: { username: user.username, role: user.role } };
+
+            const userId = String(user._id);
+            if (isLoginPaused(userId)) {
+                throw new AppError(
+                    'Too many wrong passwords. Please wait 5 minutes and try again.',
+                    429,
+                    'TOO_MANY_LOGIN_ATTEMPTS',
+                );
+            }
+            if (!(await bcrypt.compare(userPassword, user.password))) {
+                noteWrongPassword(userId);
+                throw new AppError('Invalid Password', 401, 'INVALID_CREDENTIALS');
+            }
+            clearWrongPasswords(userId);
         }
 
         const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET_KEY);
@@ -340,6 +364,8 @@ class UsersService {
     getExperimentUsers = async (experimentId: string): Promise<any[]> => {
         const users = await UsersModel.aggregate([
             { $match: { experimentId } },
+            // The export is built from these.
+            { $project: { password: 0 } },
             { $group: { _id: '$agent._id', agent: { $first: '$agent' }, data: { $push: '$$ROOT' } } },
             { $project: { _id: 0, agent: 1, data: 1 } },
         ]);
