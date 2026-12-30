@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { usersService } from '../services/users.service';
 import { requestHandler, sendErrorResponse } from '../utils/requestHandler';
 import { authCookieOptions, authCookieClearOptions, issuedLoginCookieOptions } from '../utils/cookieOptions';
+import { assertOwnsExperiment } from './dataAggregationController.controller';
 import { isLoginSecret } from '../utils/issuedLogin';
 import { isKnownModel } from '../constants/modelCatalogue';
 import { AppError, httpStatusOf, isAppError } from '../utils/errors';
@@ -199,6 +200,15 @@ class UsersController {
     });
 
     /** Admin sets a password and/or the lock flag. Returns the account without hash or password. */
+    // The experiment's owner, or an admin.
+    setParticipantPassword = requestHandler(async (req: Request, res: Response) => {
+        const { experimentId, username, newPassword } = req.body ?? {};
+        await assertOwnsExperiment(req, experimentId);
+        const saved = await usersService.setParticipantPassword(experimentId, username, newPassword);
+        if (!saved) throw new AppError('No participant with this username in this experiment.', 404, 'USER_NOT_FOUND');
+        res.status(200).json({ username: saved });
+    });
+
     setResearcherPassword = requestHandler(async (req: Request, res: Response) => {
         const { newPassword, passwordLocked } = req.body ?? {};
         const updated = await usersService.setResearcherPassword(req.params.id, { newPassword, passwordLocked });

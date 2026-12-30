@@ -182,6 +182,29 @@ class UsersService {
         return (user as IUser) ?? null;
     };
 
+    // For a participant who forgot the password, or gives one to somebody who has none. The caller
+    // checks who owns the experiment. Returns the exact username, or null when there is none.
+    setParticipantPassword = async (
+        experimentId: string,
+        username: unknown,
+        newPassword: unknown,
+    ): Promise<string | null> => {
+        if (typeof username !== 'string' || !username.trim()) {
+            throw new AppError('A username is required.', 400, 'INVALID_CREDENTIALS_FORMAT');
+        }
+        assertNewPassword(newPassword);
+        const user =
+            (await UsersModel.findOne({ username, experimentId, role: 'participant' }, { username: 1 }).lean()) ||
+            (await this.getIssuedUserByName(username, experimentId));
+        if (!user) return null;
+        await UsersModel.updateOne(
+            { _id: user._id },
+            { $set: { password: await bcrypt.hash(newPassword, BCRYPT_COST) } },
+        );
+        clearWrongPasswords(String(user._id));
+        return user.username;
+    };
+
     // Creates a participant with a snapshot of the assigned agent(s). The single creation path,
     // so condition assignment can't diverge between routes.
     private provisionParticipant = async (experimentId: string, extra: Partial<IUser>): Promise<IUser> => {
